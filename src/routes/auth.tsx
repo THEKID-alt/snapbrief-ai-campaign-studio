@@ -111,9 +111,10 @@ function AuthPage() {
   const signInWithGoogle = async () => {
     setError(null);
     setBusy(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
+    const result: { error?: unknown; redirected?: boolean } =
+      await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: window.location.origin,
+      });
     if (result.error) {
       setBusy(false);
       setError(typeof result.error === "string" ? result.error : "Google sign-in failed");
