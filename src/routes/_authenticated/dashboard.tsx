@@ -1,0 +1,246 @@
+import { AppShell } from "@/components/app/AppShell";
+import { DemoBadge } from "@/components/DemoNotice";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/hooks/useAuth";
+import { deleteCampaign, duplicateCampaign, listCampaigns } from "@/lib/campaigns.functions";
+import { getProfile } from "@/lib/profile.functions";
+import { cn } from "@/lib/utils";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Copy, MoreHorizontal, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/dashboard")({
+  head: () => ({
+    meta: [
+      { title: "Dashboard — SnapBrief campaigns" },
+      { name: "description", content: "All of your SnapBrief marketing campaigns in one place." },
+      { property: "og:title", content: "SnapBrief dashboard" },
+      { property: "og:description", content: "Manage and generate marketing campaigns." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: Dashboard,
+});
+
+const STATUS_FILTERS = ["all", "draft", "ready", "error"] as const;
+
+const statusStyles: Record<string, string> = {
+  draft: "bg-muted text-muted-foreground",
+  generating: "bg-accent/20 text-accent-foreground",
+  ready: "bg-success/15 text-success",
+  error: "bg-destructive/10 text-destructive",
+};
+
+function Dashboard() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>("all");
+
+  const fetchCampaigns = useServerFn(listCampaigns);
+  const fetchProfile = useServerFn(getProfile);
+  const duplicate = useServerFn(duplicateCampaign);
+  const remove = useServerFn(deleteCampaign);
+
+  const campaignsQuery = useQuery({
+    queryKey: ["campaigns"],
+    queryFn: () => fetchCampaigns({ data: {} }),
+  });
+
+  const profileQuery = useQuery({ queryKey: ["profile"], queryFn: () => fetchProfile({}) });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (id: string) => duplicate({ data: { id } }),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      toast.success("Campaign duplicated");
+      await navigate({ to: "/campaigns/$id", params: { id: result.id } });
+    },
+    onError: (error: Error) => toast.error("Could not duplicate", { description: error.message }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => remove({ data: { id } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      toast.success("Campaign deleted");
+    },
+    onError: (error: Error) => toast.error("Could not delete", { description: error.message }),
+  });
+
+  const campaigns = campaignsQuery.data ?? [];
+  const filtered = useMemo(
+    () =>
+      campaigns.filter((campaign) => {
+        const matchesStatus = status === "all" || campaign.status === status;
+        const matchesSearch =
+          !search.trim() || campaign.name.toLowerCase().includes(search.trim().toLowerCase());
+        return matchesStatus && matchesSearch;
+      }),
+    [campaigns, search, status],
+  );
+
+  const profile = profileQuery.data;
+  const creditsUsed = profile?.ai_credits_used ?? 0;
+  const creditsLimit = profile?.ai_credits_limit ?? 0;
+
+  return (
+    <AppShell email={user?.email ?? null} name={profile?.full_name ?? null}>
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              {profile?.full_name ? `Welcome back, ${profile.full_name.split(" ")[0]}` : "Your campaigns"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {campaigns.length} campaign{campaigns.length === 1 ? "" : "s"} · {creditsUsed} of {creditsLimit}{" "}
+              generations used this cycle
+            </p>
+          </div>
+          <Button asChild size="lg">
+            <Link to="/campaigns/new">
+              <Plus className="size-4" /> New campaign
+            </Link>
+          </Button>
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="relative min-w-56 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search campaigns"
+              className="pl-9"
+              aria-label="Search campaigns"
+            />
+          </div>
+          <div className="flex gap-1 rounded-lg border border-border bg-card p-1">
+            {STATUS_FILTERS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setStatus(option)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-sm font-medium capitalize transition-colors",
+                  status === option ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6">
+          {campaignsQuery.isLoading ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((key) => (
+                <Skeleton key={key} className="h-40 rounded-2xl" />
+              ))}
+            </div>
+          ) : campaignsQuery.isError ? (
+            <div className="card-surface p-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                We couldn't load your campaigns. {(campaignsQuery.error as Error).message}
+              </p>
+              <Button className="mt-4" variant="outline" onClick={() => campaignsQuery.refetch()}>
+                Try again
+              </Button>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="card-surface flex flex-col items-center px-6 py-16 text-center">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-secondary">
+                <Sparkles className="size-6 text-accent" />
+              </span>
+              <h2 className="mt-4 text-lg font-semibold">
+                {campaigns.length === 0 ? "Create your first campaign" : "No campaigns match those filters"}
+              </h2>
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                Describe your product once and SnapBrief writes the strategy, ads, social posts, email,
+                video script and landing page copy.
+              </p>
+              {campaigns.length === 0 && (
+                <Button asChild className="mt-6">
+                  <Link to="/campaigns/new">
+                    <Plus className="size-4" /> New campaign
+                  </Link>
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filtered.map((campaign) => {
+                const product = campaign.product as { name?: string } | null;
+                return (
+                  <div key={campaign.id} className="card-surface hover-lift flex flex-col p-5">
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-xs font-semibold capitalize",
+                          statusStyles[campaign.status] ?? "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {campaign.status}
+                      </span>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${campaign.name}`}>
+                            <MoreHorizontal className="size-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => duplicateMutation.mutate(campaign.id)}>
+                            <Copy className="size-4" /> Duplicate
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => {
+                              if (window.confirm(`Delete "${campaign.name}"? This cannot be undone.`)) {
+                                deleteMutation.mutate(campaign.id);
+                              }
+                            }}
+                          >
+                            <Trash2 className="size-4" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+
+                    <Link
+                      to="/campaigns/$id"
+                      params={{ id: campaign.id }}
+                      className="mt-3 block text-lg font-semibold leading-snug hover:underline"
+                    >
+                      {campaign.name}
+                    </Link>
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                      {product?.name ?? "Untitled product"}
+                    </p>
+
+                    <div className="mt-auto flex items-center justify-between pt-4 text-xs text-muted-foreground">
+                      <span>Updated {new Date(campaign.updated_at).toLocaleDateString()}</span>
+                      {campaign.is_demo && <DemoBadge />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </AppShell>
+  );
+}

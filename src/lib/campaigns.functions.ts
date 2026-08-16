@@ -1,0 +1,395 @@
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import {
+  campaignBriefSchema,
+  SECTION_TYPES,
+  sectionSchemas,
+  type CampaignBrief,
+} from "./campaign-schema";
+
+/**
+ * All campaign reads/writes go through these authenticated server functions.
+ * Every query is scoped to the signed-in user (RLS enforces it a second time).
+ */
+
+const idSchema = z.object({ id: z.string().uuid() });
+const sectionTypeSchema = z.enum(SECTION_TYPES);
+
+export const listCampaigns = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ search: z.string().max(160).optional(), status: z.string().optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    let query = context.supabase
+      .from("campaigns")
+      .select("id, name, status, product, is_demo, created_at, updated_at, generated_at")
+      .eq("user_id", context.userId)
+      .order("updated_at", { ascending: false })
+      .limit(200);
+
+    if (data.search) query = query.ilike("name", `%${data.search}%`);
+    if (data.status && data.status !== "all") query = query.eq("status", data.status);
+
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const getCampaign = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => idSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: campaign, error } = await context.supabase
+      .from("campaigns")
+      .select("*")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!campaign) throw new Error("Campaign not found");
+
+    const [{ data: sections }, { data: images }] = await Promise.all([
+      context.supabase
+        .from("campaign_sections")
+        .select("id, campaign_id, section_type, content, is_demo, updated_at")
+        .eq("campaign_id", data.id)
+        .eq("user_id", context.userId),
+      context.supabase
+        .from("campaign_images")
+        .select("id, storage_path, file_name, content_type, size_bytes")
+        .eq("campaign_id", data.id)
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: true }),
+    ]);
+
+    return { campaign, sections: sections ?? [], images: images ?? [] };
+  });
+
+export const createCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ brief: campaignBriefSchema }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { brief } = data;
+    const { data: row, error } = await context.supabase
+      .from("campaigns")
+      .insert({
+        user_id: context.userId,
+        name: brief.name || brief.product.name,
+        status: "draft",
+        product: brief.product,
+        objective: brief.objective,
+        audience: brief.audience,
+        style: brief.style,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { id: row.id };
+  });
+
+export const updateCampaignBrief = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), brief: campaignBriefSchema }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("campaigns")
+      .update({
+        name: data.brief.name,
+        product: data.brief.product,
+        objective: data.brief.objective,
+        audience: data.brief.audience,
+        style: data.brief.style,
+      })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const renameCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), name: z.string().min(2).max(160) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("campaigns")
+      .update({ name: data.name })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => idSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("campaigns")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const duplicateCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => idSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: original, error } = await supabase
+      .from("campaigns")
+      .select("*")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!original) throw new Error("Campaign not found");
+
+    const { data: copy, error: copyError } = await supabase
+      .from("campaigns")
+      .insert({
+        user_id: userId,
+        name: `${original.name} (copy)`,
+        status: original.status,
+        product: original.product,
+        objective: original.objective,
+        audience: original.audience,
+        style: original.style,
+        is_demo: original.is_demo,
+        generated_at: original.generated_at,
+      })
+      .select("id")
+      .single();
+    if (copyError) throw new Error(copyError.message);
+
+    const { data: sections } = await supabase
+      .from("campaign_sections")
+      .select("section_type, content, is_demo")
+      .eq("campaign_id", data.id)
+      .eq("user_id", userId);
+
+    if (sections?.length) {
+      const { error: sectionError } = await supabase.from("campaign_sections").insert(
+        sections.map((s) => ({
+          campaign_id: copy.id,
+          user_id: userId,
+          section_type: s.section_type,
+          content: s.content,
+          is_demo: s.is_demo,
+        })),
+      );
+      if (sectionError) throw new Error(sectionError.message);
+    }
+
+    return { id: copy.id };
+  });
+
+export const attachCampaignImages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        campaignId: z.string().uuid(),
+        images: z
+          .array(
+            z.object({
+              storage_path: z.string().min(1).max(512),
+              file_name: z.string().min(1).max(255),
+              content_type: z.string().max(120).nullable().optional(),
+              size_bytes: z.number().int().nonnegative().nullable().optional(),
+            }),
+          )
+          .max(10),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    if (!data.images.length) return { count: 0 };
+    // Storage paths are always namespaced by user id; reject anything else.
+    const invalid = data.images.find((i) => !i.storage_path.startsWith(`${context.userId}/`));
+    if (invalid) throw new Error("Invalid storage path");
+
+    const { error } = await context.supabase.from("campaign_images").insert(
+      data.images.map((image) => ({
+        campaign_id: data.campaignId,
+        user_id: context.userId,
+        storage_path: image.storage_path,
+        file_name: image.file_name,
+        content_type: image.content_type ?? null,
+        size_bytes: image.size_bytes ?? null,
+      })),
+    );
+    if (error) throw new Error(error.message);
+    return { count: data.images.length };
+  });
+
+export const updateCampaignSection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        campaignId: z.string().uuid(),
+        sectionType: sectionTypeSchema,
+        content: z.unknown(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const parsed = sectionSchemas[data.sectionType].safeParse(data.content);
+    if (!parsed.success) throw new Error("This section has invalid content and was not saved.");
+
+    const { error } = await context.supabase.from("campaign_sections").upsert(
+      {
+        campaign_id: data.campaignId,
+        user_id: context.userId,
+        section_type: data.sectionType,
+        content: parsed.data as Json,
+      },
+      { onConflict: "campaign_id,section_type" },
+    );
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const generateCampaignContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => idSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { generateCampaign, aiErrorMessage } = await import("./ai/generator.server");
+
+    const { data: campaign, error } = await supabase
+      .from("campaigns")
+      .select("*")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!campaign) throw new Error("Campaign not found");
+
+    // Usage model: credits are tracked per profile so plan limits can be enforced later.
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("ai_credits_used, ai_credits_limit")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profile && profile.ai_credits_used >= profile.ai_credits_limit) {
+      throw new Error("You have reached your generation limit for this plan.");
+    }
+
+    const brief: CampaignBrief = {
+      name: campaign.name,
+      product: campaign.product as CampaignBrief["product"],
+      objective: campaign.objective as CampaignBrief["objective"],
+      audience: campaign.audience as CampaignBrief["audience"],
+      style: campaign.style as CampaignBrief["style"],
+    };
+
+    await supabase.from("campaigns").update({ status: "generating" }).eq("id", data.id).eq("user_id", userId);
+
+    try {
+      const result = await generateCampaign(brief);
+
+      const { error: upsertError } = await supabase.from("campaign_sections").upsert(
+        result.sections.map((s) => ({
+          campaign_id: data.id,
+          user_id: userId,
+          section_type: s.sectionType,
+          content: s.content as Json,
+          is_demo: s.isDemo,
+        })),
+        { onConflict: "campaign_id,section_type" },
+      );
+      if (upsertError) throw new Error(upsertError.message);
+
+      await supabase
+        .from("campaigns")
+        .update({ status: "ready", is_demo: result.isDemo, generated_at: new Date().toISOString() })
+        .eq("id", data.id)
+        .eq("user_id", userId);
+
+      if (profile) {
+        await supabase
+          .from("profiles")
+          .update({ ai_credits_used: profile.ai_credits_used + 1 })
+          .eq("id", userId);
+      }
+
+      return { isDemo: result.isDemo, notice: result.notice };
+    } catch (generationError) {
+      await supabase
+        .from("campaigns")
+        .update({ status: "error" })
+        .eq("id", data.id)
+        .eq("user_id", userId);
+      throw new Error(aiErrorMessage(generationError));
+    }
+  });
+
+export const regenerateCampaignSection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), sectionType: sectionTypeSchema }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { regenerateSection, aiErrorMessage } = await import("./ai/generator.server");
+
+    const { data: campaign, error } = await supabase
+      .from("campaigns")
+      .select("*")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!campaign) throw new Error("Campaign not found");
+
+    const { data: strategyRow } = await supabase
+      .from("campaign_sections")
+      .select("content")
+      .eq("campaign_id", data.id)
+      .eq("user_id", userId)
+      .eq("section_type", "strategy")
+      .maybeSingle();
+
+    const brief: CampaignBrief = {
+      name: campaign.name,
+      product: campaign.product as CampaignBrief["product"],
+      objective: campaign.objective as CampaignBrief["objective"],
+      audience: campaign.audience as CampaignBrief["audience"],
+      style: campaign.style as CampaignBrief["style"],
+    };
+
+    try {
+      const result = await regenerateSection(
+        data.sectionType,
+        brief,
+        data.sectionType === "strategy" ? undefined : strategyRow?.content,
+      );
+
+      const { error: upsertError } = await supabase.from("campaign_sections").upsert(
+        {
+          campaign_id: data.id,
+          user_id: userId,
+          section_type: result.sectionType,
+          content: result.content as Json,
+          is_demo: result.isDemo,
+        },
+        { onConflict: "campaign_id,section_type" },
+      );
+      if (upsertError) throw new Error(upsertError.message);
+
+      return { content: result.content as Json, isDemo: result.isDemo, notice: result.notice };
+    } catch (generationError) {
+      throw new Error(aiErrorMessage(generationError));
+    }
+  });
