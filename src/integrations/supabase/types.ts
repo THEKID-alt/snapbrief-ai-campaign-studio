@@ -14,7 +14,181 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      campaign_images: {
+        Row: {
+          campaign_id: string | null
+          content_type: string | null
+          created_at: string
+          file_name: string
+          id: string
+          size_bytes: number | null
+          storage_path: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          content_type?: string | null
+          created_at?: string
+          file_name: string
+          id?: string
+          size_bytes?: number | null
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          content_type?: string | null
+          created_at?: string
+          file_name?: string
+          id?: string
+          size_bytes?: number | null
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_images_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_sections: {
+        Row: {
+          campaign_id: string
+          content: Json
+          created_at: string
+          id: string
+          is_demo: boolean
+          section_type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id: string
+          content?: Json
+          created_at?: string
+          id?: string
+          is_demo?: boolean
+          section_type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          content?: Json
+          created_at?: string
+          id?: string
+          is_demo?: boolean
+          section_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_sections_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaigns: {
+        Row: {
+          audience: Json
+          created_at: string
+          generated_at: string | null
+          id: string
+          is_demo: boolean
+          name: string
+          objective: Json
+          product: Json
+          status: string
+          style: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          audience?: Json
+          created_at?: string
+          generated_at?: string | null
+          id?: string
+          is_demo?: boolean
+          name: string
+          objective?: Json
+          product?: Json
+          status?: string
+          style?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          audience?: Json
+          created_at?: string
+          generated_at?: string | null
+          id?: string
+          is_demo?: boolean
+          name?: string
+          objective?: Json
+          product?: Json
+          status?: string
+          style?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          ai_credits_limit: number
+          ai_credits_used: number
+          brand_description: string | null
+          brand_name: string | null
+          brand_website: string | null
+          created_at: string
+          default_brand_tone: string | null
+          default_target_audience: string | null
+          email: string | null
+          full_name: string | null
+          id: string
+          plan: string
+          updated_at: string
+        }
+        Insert: {
+          ai_credits_limit?: number
+          ai_credits_used?: number
+          brand_description?: string | null
+          brand_name?: string | null
+          brand_website?: string | null
+          created_at?: string
+          default_brand_tone?: string | null
+          default_target_audience?: string | null
+          email?: string | null
+          full_name?: string | null
+          id: string
+          plan?: string
+          updated_at?: string
+        }
+        Update: {
+          ai_credits_limit?: number
+          ai_credits_used?: number
+          brand_description?: string | null
+          brand_name?: string | null
+          brand_website?: string | null
+          created_at?: string
+          default_brand_tone?: string | null
+          default_target_audience?: string | null
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          plan?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
