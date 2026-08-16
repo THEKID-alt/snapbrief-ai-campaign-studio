@@ -18,11 +18,11 @@ export function Field({
 }: {
   label: string;
   htmlFor: string;
-  hint?: string;
-  error?: string;
-  required?: boolean;
+  hint?: string | undefined;
+  error?: string | undefined;
+  required?: boolean | undefined;
   children: ReactNode;
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
     <div className={cn("space-y-2", className)}>
@@ -56,11 +56,11 @@ export function TextField({
   id: string;
   value: string;
   onChange: (value: string) => void;
-  placeholder?: string;
-  hint?: string;
-  error?: string;
-  required?: boolean;
-  className?: string;
+  placeholder?: string | undefined;
+  hint?: string | undefined;
+  error?: string | undefined;
+  required?: boolean | undefined;
+  className?: string | undefined;
 }) {
   return (
     <Field label={label} htmlFor={id} hint={hint} error={error} required={required} className={className}>
@@ -91,12 +91,12 @@ export function TextAreaField({
   id: string;
   value: string;
   onChange: (value: string) => void;
-  placeholder?: string;
-  hint?: string;
-  error?: string;
-  required?: boolean;
-  rows?: number;
-  className?: string;
+  placeholder?: string | undefined;
+  hint?: string | undefined;
+  error?: string | undefined;
+  required?: boolean | undefined;
+  rows?: number | undefined;
+  className?: string | undefined;
 }) {
   return (
     <Field label={label} htmlFor={id} hint={hint} error={error} required={required} className={className}>
