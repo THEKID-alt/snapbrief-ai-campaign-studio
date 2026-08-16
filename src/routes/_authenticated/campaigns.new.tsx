@@ -85,14 +85,14 @@ function NewCampaign() {
   const validateStep = () => {
     const next: Record<string, string> = {};
     if (step === 0) {
-      if (brief.product.name.trim().length < 2) next.productName = "Product name is required";
+      if (brief.product.name.trim().length < 2) next['productName'] = "Product name is required";
       if (brief.product.description.trim().length < 20)
-        next.description = "Add at least a sentence or two (20+ characters)";
-      if (brief.product.benefits.trim().length < 3) next.benefits = "List the main benefits";
-      if (brief.product.targetAudience.trim().length < 3) next.targetAudience = "Describe who this is for";
+        next['description'] = "Add at least a sentence or two (20+ characters)";
+      if (brief.product.benefits.trim().length < 3) next['benefits'] = "List the main benefits";
+      if (brief.product.targetAudience.trim().length < 3) next['targetAudience'] = "Describe who this is for";
     }
-    if (step === 1 && !brief.objective.primary) next.objective = "Pick an objective";
-    if (step === 3 && !brief.style.preset) next.style = "Pick a style";
+    if (step === 1 && !brief.objective.primary) next['objective'] = "Pick an objective";
+    if (step === 3 && !brief.style.preset) next['style'] = "Pick a style";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -168,7 +168,7 @@ function NewCampaign() {
                 required
                 value={brief.product.name}
                 onChange={setProduct("name")}
-                error={errors.productName}
+                error={errors['productName']}
                 placeholder="Aurora Sleep Tea"
               />
               <TextAreaField
@@ -178,7 +178,7 @@ function NewCampaign() {
                 rows={5}
                 value={brief.product.description}
                 onChange={setProduct("description")}
-                error={errors.description}
+                error={errors['description']}
                 hint="The more specific you are, the better the campaign."
               />
               <div className="grid gap-4 sm:grid-cols-2">
@@ -192,7 +192,7 @@ function NewCampaign() {
                 rows={3}
                 value={brief.product.benefits}
                 onChange={setProduct("benefits")}
-                error={errors.benefits}
+                error={errors['benefits']}
               />
               <TextAreaField label="Key features" id="features" rows={3} value={brief.product.features} onChange={setProduct("features")} />
               <TextField
@@ -201,7 +201,7 @@ function NewCampaign() {
                 required
                 value={brief.product.targetAudience}
                 onChange={setProduct("targetAudience")}
-                error={errors.targetAudience}
+                error={errors['targetAudience']}
               />
               <div className="space-y-2">
                 <span className="text-sm font-medium">Product images (optional)</span>
@@ -215,7 +215,7 @@ function NewCampaign() {
               <div className="space-y-2">
                 <span className="text-sm font-medium">Campaign objective *</span>
                 <OptionGrid options={OBJECTIVES} value={brief.objective.primary} onChange={(value) => setBrief((prev) => ({ ...prev, objective: { ...prev.objective, primary: value } }))} />
-                {errors.objective && <p className="text-xs font-medium text-destructive">{errors.objective}</p>}
+                {errors['objective'] && <p className="text-xs font-medium text-destructive">{errors['objective']}</p>}
               </div>
               <TextAreaField
                 label="Anything else about the goal?"
@@ -244,7 +244,7 @@ function NewCampaign() {
               <div className="space-y-2">
                 <span className="text-sm font-medium">Visual and copy style *</span>
                 <OptionGrid options={STYLES} value={brief.style.preset} onChange={(value) => setBrief((prev) => ({ ...prev, style: { ...prev.style, preset: value } }))} columns={4} />
-                {errors.style && <p className="text-xs font-medium text-destructive">{errors.style}</p>}
+                {errors['style'] && <p className="text-xs font-medium text-destructive">{errors['style']}</p>}
               </div>
               <div className="space-y-2">
                 <span className="text-sm font-medium">Brand tone</span>
