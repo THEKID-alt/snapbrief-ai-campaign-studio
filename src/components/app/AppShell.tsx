@@ -1,0 +1,116 @@
+import { Logo } from "@/components/brand/Logo";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { LayoutDashboard, LogOut, Plus, Settings, User2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
+
+type AppShellProps = {
+  children: ReactNode;
+  email?: string | null;
+  name?: string | null;
+  /** Hides the "New campaign" header action on pages that already have one. */
+  hideCreate?: boolean;
+};
+
+export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
+  const navigate = useNavigate();
+
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast.error("Could not sign out", { description: error.message });
+      return;
+    }
+    toast.success("Signed out");
+    await navigate({ to: "/auth" });
+  };
+
+  const initials = (name || email || "S").slice(0, 1).toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link to="/dashboard" className="transition-opacity hover:opacity-80">
+            <Logo />
+          </Link>
+
+          <nav className="hidden items-center gap-1 md:flex">
+            <NavLink to="/dashboard" icon={<LayoutDashboard className="size-4" />} label="Dashboard" />
+            <NavLink to="/settings" icon={<Settings className="size-4" />} label="Settings" />
+          </nav>
+
+          <div className="flex items-center gap-2">
+            {!hideCreate && (
+              <Button asChild size="sm" className="hidden sm:inline-flex">
+                <Link to="/campaigns/new">
+                  <Plus className="size-4" />
+                  New campaign
+                </Link>
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Account menu"
+                  className="flex size-9 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-muted"
+                >
+                  {initials}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="truncate">
+                  <span className="block text-xs font-normal text-muted-foreground">Signed in as</span>
+                  {email ?? "Account"}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/dashboard">
+                    <LayoutDashboard className="size-4" /> Dashboard
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/settings">
+                    <User2 className="size-4" /> Profile &amp; brand
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={signOut}>
+                  <LogOut className="size-4" /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+    </div>
+  );
+}
+
+function NavLink({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+  return (
+    <Link
+      to={to}
+      activeProps={{ className: "bg-secondary text-secondary-foreground" }}
+      className={cn(
+        "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
+      )}
+    >
+      {icon}
+      {label}
+    </Link>
+  );
+}
