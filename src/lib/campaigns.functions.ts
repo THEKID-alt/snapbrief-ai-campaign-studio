@@ -1,4 +1,5 @@
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -251,7 +252,7 @@ export const updateCampaignSection = createServerFn({ method: "POST" })
         campaign_id: data.campaignId,
         user_id: context.userId,
         section_type: data.sectionType,
-        content: parsed.data,
+        content: parsed.data as Json,
       },
       { onConflict: "campaign_id,section_type" },
     );
@@ -303,7 +304,7 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
           campaign_id: data.id,
           user_id: userId,
           section_type: s.sectionType,
-          content: s.content,
+          content: s.content as Json,
           is_demo: s.isDemo,
         })),
         { onConflict: "campaign_id,section_type" },
@@ -380,14 +381,14 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
           campaign_id: data.id,
           user_id: userId,
           section_type: result.sectionType,
-          content: result.content,
+          content: result.content as Json,
           is_demo: result.isDemo,
         },
         { onConflict: "campaign_id,section_type" },
       );
       if (upsertError) throw new Error(upsertError.message);
 
-      return { content: result.content, isDemo: result.isDemo, notice: result.notice };
+      return { content: result.content as Json, isDemo: result.isDemo, notice: result.notice };
     } catch (generationError) {
       throw new Error(aiErrorMessage(generationError));
     }

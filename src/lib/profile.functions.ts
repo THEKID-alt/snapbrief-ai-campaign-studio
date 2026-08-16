@@ -42,9 +42,13 @@ export const updateProfile = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // Drop undefined keys so partial updates satisfy exactOptionalPropertyTypes.
+    const patch = Object.fromEntries(
+      Object.entries(data).filter(([, value]) => value !== undefined),
+    ) as Record<string, string | null>;
     const { error } = await context.supabase
       .from("profiles")
-      .update(data)
+      .update(patch)
       .eq("id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
