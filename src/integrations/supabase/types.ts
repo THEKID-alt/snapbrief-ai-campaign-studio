@@ -14,6 +14,99 @@ export type Database = {
   }
   public: {
     Tables: {
+      campaign_assets: {
+        Row: {
+          aspect_ratio: string | null
+          campaign_id: string
+          created_at: string
+          duration_seconds: number | null
+          error: string | null
+          external_job_id: string | null
+          id: string
+          is_selected: boolean
+          kind: string
+          metadata: Json
+          mime_type: string | null
+          model: string | null
+          name: string
+          parent_asset_id: string | null
+          prompt: string | null
+          provider: string | null
+          purpose: string
+          size_bytes: number | null
+          status: string
+          storage_path: string | null
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          aspect_ratio?: string | null
+          campaign_id: string
+          created_at?: string
+          duration_seconds?: number | null
+          error?: string | null
+          external_job_id?: string | null
+          id?: string
+          is_selected?: boolean
+          kind: string
+          metadata?: Json
+          mime_type?: string | null
+          model?: string | null
+          name: string
+          parent_asset_id?: string | null
+          prompt?: string | null
+          provider?: string | null
+          purpose?: string
+          size_bytes?: number | null
+          status?: string
+          storage_path?: string | null
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          aspect_ratio?: string | null
+          campaign_id?: string
+          created_at?: string
+          duration_seconds?: number | null
+          error?: string | null
+          external_job_id?: string | null
+          id?: string
+          is_selected?: boolean
+          kind?: string
+          metadata?: Json
+          mime_type?: string | null
+          model?: string | null
+          name?: string
+          parent_asset_id?: string | null
+          prompt?: string | null
+          provider?: string | null
+          purpose?: string
+          size_bytes?: number | null
+          status?: string
+          storage_path?: string | null
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_assets_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_assets_parent_asset_id_fkey"
+            columns: ["parent_asset_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_images: {
         Row: {
           campaign_id: string | null
@@ -48,6 +141,44 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "campaign_images_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_messages: {
+        Row: {
+          actions: Json
+          campaign_id: string
+          content: string
+          created_at: string
+          id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          actions?: Json
+          campaign_id: string
+          content: string
+          created_at?: string
+          id?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          actions?: Json
+          campaign_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_messages_campaign_id_fkey"
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
@@ -98,42 +229,72 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          asset_plan: Json | null
           audience: Json
+          brief: Json | null
+          competitors: Json | null
           created_at: string
+          creative_bible: Json | null
+          extra_notes: string | null
           generated_at: string | null
           id: string
+          intelligence: Json | null
           is_demo: boolean
+          mode: string
           name: string
           objective: Json
+          persona: Json | null
           product: Json
+          product_url: string | null
+          review: Json | null
           status: string
           style: Json
           updated_at: string
           user_id: string
         }
         Insert: {
+          asset_plan?: Json | null
           audience?: Json
+          brief?: Json | null
+          competitors?: Json | null
           created_at?: string
+          creative_bible?: Json | null
+          extra_notes?: string | null
           generated_at?: string | null
           id?: string
+          intelligence?: Json | null
           is_demo?: boolean
+          mode?: string
           name: string
           objective?: Json
+          persona?: Json | null
           product?: Json
+          product_url?: string | null
+          review?: Json | null
           status?: string
           style?: Json
           updated_at?: string
           user_id: string
         }
         Update: {
+          asset_plan?: Json | null
           audience?: Json
+          brief?: Json | null
+          competitors?: Json | null
           created_at?: string
+          creative_bible?: Json | null
+          extra_notes?: string | null
           generated_at?: string | null
           id?: string
+          intelligence?: Json | null
           is_demo?: boolean
+          mode?: string
           name?: string
           objective?: Json
+          persona?: Json | null
           product?: Json
+          product_url?: string | null
+          review?: Json | null
           status?: string
           style?: Json
           updated_at?: string
@@ -146,6 +307,7 @@ export type Database = {
           ai_credits_limit: number
           ai_credits_used: number
           brand_description: string | null
+          brand_kit: Json
           brand_name: string | null
           brand_website: string | null
           created_at: string
@@ -161,6 +323,7 @@ export type Database = {
           ai_credits_limit?: number
           ai_credits_used?: number
           brand_description?: string | null
+          brand_kit?: Json
           brand_name?: string | null
           brand_website?: string | null
           created_at?: string
@@ -176,6 +339,7 @@ export type Database = {
           ai_credits_limit?: number
           ai_credits_used?: number
           brand_description?: string | null
+          brand_kit?: Json
           brand_name?: string | null
           brand_website?: string | null
           created_at?: string
@@ -188,6 +352,53 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      provider_usage_events: {
+        Row: {
+          campaign_id: string | null
+          created_at: string
+          error: string | null
+          id: string
+          kind: string
+          metadata: Json
+          model: string | null
+          provider: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind: string
+          metadata?: Json
+          model?: string | null
+          provider: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          metadata?: Json
+          model?: string | null
+          provider?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_usage_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
