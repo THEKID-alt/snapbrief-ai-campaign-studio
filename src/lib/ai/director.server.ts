@@ -90,10 +90,10 @@ export function contextBlock(ctx: DirectorContext): string {
     .join("\n\n");
 }
 
-async function stage<T>(
-  schema: z.ZodType<T>,
+async function stage<S extends z.ZodTypeAny>(
+  schema: S,
   args: { prompt: string; images?: ImagePart[]; temperature?: number; label: string },
-): Promise<{ value: T; model: string; provider: string }> {
+): Promise<{ value: z.output<S>; model: string; provider: string }> {
   const provider = requireTextProvider();
   let lastIssue = "";
 
@@ -312,7 +312,7 @@ export async function improveSection(
   args: { sectionType: SectionType; current: unknown; instruction?: string },
 ): Promise<unknown> {
   const schema = sectionSchemas[args.sectionType];
-  const result = await stage(schema as z.ZodType<unknown>, {
+  const result = await stage(schema, {
     label: `the ${args.sectionType} section`,
     temperature: 0.8,
     prompt: [
