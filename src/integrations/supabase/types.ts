@@ -229,9 +229,13 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          angles: Json | null
+          answers: Json
           asset_plan: Json | null
           audience: Json
           brief: Json | null
+          brief_approved_at: string | null
+          clarifications: Json | null
           competitors: Json | null
           created_at: string
           creative_bible: Json | null
@@ -247,15 +251,20 @@ export type Database = {
           product: Json
           product_url: string | null
           review: Json | null
+          selected_angle: string | null
           status: string
           style: Json
           updated_at: string
           user_id: string
         }
         Insert: {
+          angles?: Json | null
+          answers?: Json
           asset_plan?: Json | null
           audience?: Json
           brief?: Json | null
+          brief_approved_at?: string | null
+          clarifications?: Json | null
           competitors?: Json | null
           created_at?: string
           creative_bible?: Json | null
@@ -271,15 +280,20 @@ export type Database = {
           product?: Json
           product_url?: string | null
           review?: Json | null
+          selected_angle?: string | null
           status?: string
           style?: Json
           updated_at?: string
           user_id: string
         }
         Update: {
+          angles?: Json | null
+          answers?: Json
           asset_plan?: Json | null
           audience?: Json
           brief?: Json | null
+          brief_approved_at?: string | null
+          clarifications?: Json | null
           competitors?: Json | null
           created_at?: string
           creative_bible?: Json | null
@@ -295,6 +309,7 @@ export type Database = {
           product?: Json
           product_url?: string | null
           review?: Json | null
+          selected_angle?: string | null
           status?: string
           style?: Json
           updated_at?: string
