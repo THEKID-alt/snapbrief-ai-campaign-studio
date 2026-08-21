@@ -57,3 +57,38 @@ export const updateProfile = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** Brand Kit: the persistent brand truth injected into every generation. */
+export const getBrandKit = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { brandKitSchema } = await import("./intelligence-schema");
+    const { data, error } = await context.supabase
+      .from("profiles")
+      .select("brand_kit, brand_name, brand_description, default_brand_tone, default_target_audience")
+      .eq("id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const kit = brandKitSchema.parse((data?.brand_kit ?? {}) as Record<string, unknown>);
+    return {
+      ...kit,
+      brandName: kit.brandName || data?.brand_name || "",
+      description: kit.description || data?.brand_description || "",
+      tone: kit.tone || data?.default_brand_tone || "",
+      audience: kit.audience || data?.default_target_audience || "",
+    };
+  });
+
+export const saveBrandKit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ brandKit: z.unknown() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { brandKitSchema } = await import("./intelligence-schema");
+    const parsed = brandKitSchema.parse(data.brandKit);
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({ brand_kit: parsed as unknown as Record<string, unknown> })
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { brandKit: parsed };
+  });
