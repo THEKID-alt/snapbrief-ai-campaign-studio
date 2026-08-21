@@ -583,3 +583,21 @@ export const getProviderStatus = createServerFn({ method: "GET" })
     const { providerStatuses } = await import("./providers/status.server");
     return providerStatuses();
   });
+
+/** Manual edits to the Creative Bible — the consistency contract for generation. */
+export const saveCreativeBible = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), creativeBible: z.unknown() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { creativeBibleSchema } = await import("./intelligence-schema");
+    const parsed = creativeBibleSchema.parse(data.creativeBible);
+    const { error } = await context.supabase
+      .from("campaigns")
+      .update({ creative_bible: parsed as unknown as Json })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { creativeBible: parsed };
+  });

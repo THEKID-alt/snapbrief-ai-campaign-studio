@@ -56,11 +56,13 @@ export function sectionPrompt(
   section: SectionType,
   brief: CampaignBrief,
   strategyContext?: unknown,
+  extraContext?: string,
 ): string {
   return [
     `Create ${GOALS[section]} for this campaign.`,
     "",
     briefContext(brief),
+    extraContext ? `\nBrand and campaign context (must be respected):\n${extraContext}` : "",
     strategyContext
       ? `\nApproved campaign strategy (stay consistent with it):\n${JSON.stringify(strategyContext)}`
       : "",

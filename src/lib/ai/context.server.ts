@@ -107,3 +107,35 @@ export async function loadProductImages(
   }
   return parts;
 }
+
+/**
+ * Compact brand + creative-bible + brief context appended to every section
+ * generation so the copy pipeline honours the same truth as the director.
+ */
+export function generationContext(campaign: CampaignRow, brandKit: unknown): string {
+  const parts: string[] = [];
+  const push = (label: string, value: unknown) => {
+    if (value === null || value === undefined) return;
+    const text = typeof value === "string" ? value.trim() : JSON.stringify(value);
+    if (!text || text === "{}" || text === "[]") return;
+    parts.push(`${label}: ${text}`);
+  };
+  push("Brand kit", brandKit);
+  push("Creative bible (must be obeyed)", campaign.creative_bible);
+  push("Approved campaign brief", campaign.brief);
+  push("Selected marketing angle", campaign.selected_angle);
+  push("Customer persona", campaign.persona);
+  push("Product intelligence", campaign.intelligence);
+  push("User clarifications", campaign.answers);
+  push("Extra notes", campaign.extra_notes);
+  return parts.join("\n");
+}
+
+/** Loads the generation context string for a campaign id. */
+export async function generationContextFor(
+  supabase: Client,
+  campaign: CampaignRow,
+  userId: string,
+): Promise<string> {
+  return generationContext(campaign, await loadBrandKit(supabase, userId));
+}
