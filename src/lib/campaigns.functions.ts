@@ -266,6 +266,7 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { generateCampaign, aiErrorMessage } = await import("./ai/generator.server");
+    const { generationContextFor } = await import("./ai/context.server");
 
     const { data: campaign, error } = await supabase
       .from("campaigns")
@@ -297,7 +298,10 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
     await supabase.from("campaigns").update({ status: "generating" }).eq("id", data.id).eq("user_id", userId);
 
     try {
-      const result = await generateCampaign(brief);
+      const result = await generateCampaign(
+        brief,
+        await generationContextFor(supabase, campaign, userId),
+      );
 
       const { error: upsertError } = await supabase.from("campaign_sections").upsert(
         result.sections.map((s) => ({
@@ -343,6 +347,7 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { regenerateSection, aiErrorMessage } = await import("./ai/generator.server");
+    const { generationContextFor } = await import("./ai/context.server");
 
     const { data: campaign, error } = await supabase
       .from("campaigns")
@@ -374,6 +379,7 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
         data.sectionType,
         brief,
         data.sectionType === "strategy" ? undefined : strategyRow?.content,
+        await generationContextFor(supabase, campaign, userId),
       );
 
       const { error: upsertError } = await supabase.from("campaign_sections").upsert(

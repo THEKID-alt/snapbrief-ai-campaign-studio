@@ -29,10 +29,11 @@ async function generateOne(
   section: SectionType,
   brief: CampaignBrief,
   strategyContext?: unknown,
+  extraContext?: string,
 ): Promise<unknown> {
   const raw = await provider.completeJson({
     system: SYSTEM_PROMPT,
-    prompt: sectionPrompt(section, brief, strategyContext),
+    prompt: sectionPrompt(section, brief, strategyContext, extraContext),
   });
   const parsed = sectionSchemas[section].safeParse(raw);
   if (!parsed.success) {
@@ -45,7 +46,10 @@ async function generateOne(
 }
 
 /** Generates every section for a campaign. Falls back to demo data with no key. */
-export async function generateCampaign(brief: CampaignBrief): Promise<GenerationResult> {
+export async function generateCampaign(
+  brief: CampaignBrief,
+  extraContext?: string,
+): Promise<GenerationResult> {
   const provider = resolveAiProvider();
 
   if (!provider) {
@@ -61,12 +65,12 @@ export async function generateCampaign(brief: CampaignBrief): Promise<Generation
   }
 
   // Strategy first so the remaining sections stay consistent with it.
-  const strategy = await generateOne(provider, "strategy", brief);
+  const strategy = await generateOne(provider, "strategy", brief, undefined, extraContext);
   const rest = SECTION_TYPES.filter((s) => s !== "strategy");
   const results = await Promise.all(
     rest.map(async (sectionType) => ({
       sectionType,
-      content: await generateOne(provider, sectionType, brief, strategy),
+      content: await generateOne(provider, sectionType, brief, strategy, extraContext),
       isDemo: false,
     })),
   );
@@ -83,6 +87,7 @@ export async function regenerateSection(
   section: SectionType,
   brief: CampaignBrief,
   strategyContext?: unknown,
+  extraContext?: string,
 ): Promise<GeneratedSection & { notice: string }> {
   const provider = resolveAiProvider();
   if (!provider) {
@@ -93,7 +98,7 @@ export async function regenerateSection(
       notice: DEMO_NOTICE,
     };
   }
-  const content = await generateOne(provider, section, brief, strategyContext);
+  const content = await generateOne(provider, section, brief, strategyContext, extraContext);
   return {
     sectionType: section,
     content,
