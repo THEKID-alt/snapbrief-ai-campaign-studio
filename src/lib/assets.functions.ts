@@ -1,0 +1,328 @@
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+/**
+ * Creative Studio asset layer: real generation jobs, private storage, signed
+ * previews and lifecycle actions. Nothing here ever fabricates media — if a
+ * provider is missing the caller gets a NOT CONFIGURED error.
+ */
+
+const ASSET_BUCKET = "campaign-assets";
+
+export const listCampaignAssets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ campaignId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("campaign_assets")
+      .select("*")
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error(error.message);
+
+    const assets = await Promise.all(
+      (rows ?? []).map(async (row) => {
+        let url: string | null = null;
+        if (row.storage_path) {
+          const { data: signed } = await context.supabase.storage
+            .from(ASSET_BUCKET)
+            .createSignedUrl(row.storage_path, 60 * 60);
+          url = signed?.signedUrl ?? null;
+        }
+        return { ...row, url };
+      }),
+    );
+    return assets;
+  });
+
+/** Turns the AI asset plan into real pending asset rows the studio can generate. */
+export const syncPlannedAssets = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ campaignId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { assetPlanSchema } = await import("./intelligence-schema");
+    const { data: campaign, error } = await context.supabase
+      .from("campaigns")
+      .select("asset_plan")
+      .eq("id", data.campaignId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const parsed = assetPlanSchema.safeParse(campaign?.asset_plan ?? null);
+    if (!parsed.success || parsed.data.items.length === 0) return { created: 0 };
+
+    const { data: existing } = await context.supabase
+      .from("campaign_assets")
+      .select("name")
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", context.userId);
+    const seen = new Set((existing ?? []).map((row) => row.name));
+
+    const rows = parsed.data.items
+      .filter((item) => !seen.has(item.title))
+      .map((item) => ({
+        campaign_id: data.campaignId,
+        user_id: context.userId,
+        kind: item.kind,
+        purpose: item.purpose,
+        name: item.title,
+        status: "pending",
+        prompt: item.prompt,
+        aspect_ratio: item.aspectRatio,
+        metadata: { source: "asset-plan", description: item.description } as Json,
+      }));
+    if (!rows.length) return { created: 0 };
+
+    const { error: insertError } = await context.supabase.from("campaign_assets").insert(rows);
+    if (insertError) throw new Error(insertError.message);
+    return { created: rows.length };
+  });
+
+export const createAssetSlot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        campaignId: z.string().uuid(),
+        name: z.string().min(2).max(160),
+        purpose: z.string().min(2).max(120),
+        prompt: z.string().max(4000).default(""),
+        aspectRatio: z.string().max(16).default("1:1"),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("campaign_assets")
+      .insert({
+        campaign_id: data.campaignId,
+        user_id: context.userId,
+        kind: "image",
+        purpose: data.purpose,
+        name: data.name,
+        status: "pending",
+        prompt: data.prompt || null,
+        aspect_ratio: data.aspectRatio,
+        metadata: { source: "manual" } as Json,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { id: row.id };
+  });
+
+/**
+ * Real image generation: writes/refines the prompt with the director, calls the
+ * configured Gemini image model, stores the PNG privately and records the job.
+ */
+export const generateAssetImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        assetId: z.string().uuid(),
+        instruction: z.string().max(1000).optional(),
+        /** true = keep the existing row, false = write a new variation row. */
+        asVariation: z.boolean().default(false),
+        useProductImages: z.boolean().default(true),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { imageProviderConfigured, generateImage, base64ToBytes } = await import(
+      "./providers/image.server"
+    );
+    const { campaignContext, loadProductImages } = await import("./ai/context.server");
+    const { writeMediaPrompt } = await import("./ai/director.server");
+    const { aiErrorMessage } = await import("./ai/generator.server");
+
+    if (!imageProviderConfigured()) {
+      throw new Error(
+        "NOT CONFIGURED: image generation is unavailable. Add LOVABLE_API_KEY (or GEMINI_API_KEY for direct access) in Project Settings → Secrets.",
+      );
+    }
+
+    const { data: source, error: loadError } = await supabase
+      .from("campaign_assets")
+      .select("*")
+      .eq("id", data.assetId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (loadError) throw new Error(loadError.message);
+    if (!source) throw new Error("Asset not found");
+    if (source.kind !== "image") throw new Error("Only image assets can be generated in this pass.");
+
+    // Variations get their own row so the original stays intact.
+    let targetId = source.id;
+    if (data.asVariation) {
+      const { data: variation, error: variationError } = await supabase
+        .from("campaign_assets")
+        .insert({
+          campaign_id: source.campaign_id,
+          user_id: userId,
+          kind: "image",
+          purpose: source.purpose,
+          name: `${source.name} (v${source.version + 1})`,
+          status: "generating",
+          prompt: source.prompt,
+          aspect_ratio: source.aspect_ratio,
+          version: source.version + 1,
+          parent_asset_id: source.id,
+          metadata: { source: "variation", instruction: data.instruction ?? "" } as Json,
+        })
+        .select("id")
+        .single();
+      if (variationError) throw new Error(variationError.message);
+      targetId = variation.id;
+    } else {
+      await supabase
+        .from("campaign_assets")
+        .update({ status: "generating", error: null })
+        .eq("id", targetId)
+        .eq("user_id", userId);
+    }
+
+    const fail = async (message: string) => {
+      await supabase
+        .from("campaign_assets")
+        .update({ status: "failed", error: message })
+        .eq("id", targetId)
+        .eq("user_id", userId);
+      await supabase.from("provider_usage_events").insert({
+        user_id: userId,
+        campaign_id: source.campaign_id,
+        provider: "lovable-gateway",
+        kind: "image",
+        status: "failed",
+        error: message,
+      });
+      throw new Error(message);
+    };
+
+    try {
+      const { ctx } = await campaignContext(supabase, source.campaign_id, userId);
+
+      let prompt = (source.prompt ?? "").trim();
+      if (!prompt || data.instruction) {
+        prompt = await writeMediaPrompt(ctx, {
+          kind: "image",
+          purpose: `${source.purpose} — ${source.name}`,
+          extra: [prompt ? `Existing prompt: ${prompt}` : "", data.instruction ?? ""]
+            .filter(Boolean)
+            .join("\n"),
+        });
+      }
+
+      const references = data.useProductImages
+        ? await loadProductImages(supabase, source.campaign_id, userId, 2)
+        : [];
+
+      const image = await generateImage({
+        prompt,
+        aspectRatio: source.aspect_ratio ?? "1:1",
+        referenceImages: references,
+      });
+
+      const bytes = base64ToBytes(image.base64);
+      const path = `${userId}/${source.campaign_id}/${targetId}.png`;
+      const { error: uploadError } = await supabase.storage
+        .from(ASSET_BUCKET)
+        .upload(path, bytes, { contentType: image.mimeType, upsert: true });
+      if (uploadError) return await fail(`Could not store the generated image: ${uploadError.message}`);
+
+      const { error: updateError } = await supabase
+        .from("campaign_assets")
+        .update({
+          status: "ready",
+          storage_path: path,
+          mime_type: image.mimeType,
+          size_bytes: bytes.byteLength,
+          provider: image.provider,
+          model: image.model,
+          prompt,
+          error: null,
+        })
+        .eq("id", targetId)
+        .eq("user_id", userId);
+      if (updateError) return await fail(updateError.message);
+
+      await supabase.from("provider_usage_events").insert({
+        user_id: userId,
+        campaign_id: source.campaign_id,
+        provider: image.provider,
+        model: image.model,
+        kind: "image",
+        status: "succeeded",
+        metadata: { assetId: targetId } as Json,
+      });
+
+      const { data: signed } = await supabase.storage
+        .from(ASSET_BUCKET)
+        .createSignedUrl(path, 60 * 60);
+
+      return { id: targetId, url: signed?.signedUrl ?? null, model: image.model, prompt };
+    } catch (error) {
+      return await fail(aiErrorMessage(error));
+    }
+  });
+
+export const deleteAsset = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ assetId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase
+      .from("campaign_assets")
+      .select("storage_path")
+      .eq("id", data.assetId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (row?.storage_path) {
+      await context.supabase.storage.from(ASSET_BUCKET).remove([row.storage_path]);
+    }
+    const { error } = await context.supabase
+      .from("campaign_assets")
+      .delete()
+      .eq("id", data.assetId)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** "Use in campaign": marks the asset as the selected creative for its purpose. */
+export const setAssetSelected = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ assetId: z.string().uuid(), selected: z.boolean() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error: loadError } = await context.supabase
+      .from("campaign_assets")
+      .select("campaign_id, purpose")
+      .eq("id", data.assetId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (loadError) throw new Error(loadError.message);
+    if (!row) throw new Error("Asset not found");
+
+    if (data.selected) {
+      await context.supabase
+        .from("campaign_assets")
+        .update({ is_selected: false })
+        .eq("campaign_id", row.campaign_id)
+        .eq("user_id", context.userId)
+        .eq("purpose", row.purpose);
+    }
+
+    const { error } = await context.supabase
+      .from("campaign_assets")
+      .update({ is_selected: data.selected })
+      .eq("id", data.assetId)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
