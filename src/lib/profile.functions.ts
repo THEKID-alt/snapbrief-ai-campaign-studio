@@ -87,7 +87,7 @@ export const saveBrandKit = createServerFn({ method: "POST" })
     const parsed = brandKitSchema.parse(data.brandKit);
     const { error } = await context.supabase
       .from("profiles")
-      .update({ brand_kit: parsed as unknown as Record<string, unknown> })
+      .update({ brand_kit: parsed as unknown as Json })
       .eq("id", context.userId);
     if (error) throw new Error(error.message);
     return { brandKit: parsed };
