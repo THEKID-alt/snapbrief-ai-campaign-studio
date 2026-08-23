@@ -601,3 +601,43 @@ export const saveCreativeBible = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { creativeBible: parsed };
   });
+
+/** Smart onboarding step 1: minimal product truth (name, description, URL). */
+export const saveProductBasics = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        name: z.string().min(2).max(160),
+        description: z.string().min(10).max(4000),
+        productUrl: z.string().max(500).default(""),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error: loadError } = await context.supabase
+      .from("campaigns")
+      .select("product")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (loadError) throw new Error(loadError.message);
+    if (!row) throw new Error("Campaign not found");
+
+    const product = { ...((row.product ?? {}) as Record<string, unknown>) };
+    product['name'] = data.name;
+    product['description'] = data.description;
+
+    const { error } = await context.supabase
+      .from("campaigns")
+      .update({
+        name: data.name,
+        product: product as unknown as Json,
+        product_url: data.productUrl || null,
+      })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
