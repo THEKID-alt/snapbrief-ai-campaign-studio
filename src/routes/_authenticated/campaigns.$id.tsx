@@ -1,5 +1,9 @@
 import { AppShell } from "@/components/app/AppShell";
 import { DemoNotice } from "@/components/DemoNotice";
+import { AskSnapBrief } from "@/components/campaign/AskSnapBrief";
+import { CampaignReview } from "@/components/campaign/CampaignReview";
+import { CreativeBibleEditor } from "@/components/campaign/CreativeBibleEditor";
+import { NextSteps } from "@/components/campaign/NextSteps";
 import { SectionEditor } from "@/components/workspace/SectionEditor";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,7 +32,7 @@ import { getProfile } from "@/lib/profile.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Copy, Download, Loader2, RefreshCw, Save, Sparkles } from "lucide-react";
+import { ArrowLeft, Compass, Copy, Download, Loader2, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -174,6 +178,16 @@ function CampaignWorkspace() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link to="/onboarding/$id" params={{ id }}>
+                <Compass className="size-4" /> Smart onboarding
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/studio/$id" params={{ id }}>
+                <Wand2 className="size-4" /> Creative Studio
+              </Link>
+            </Button>
             <Button variant="outline" onClick={exportAll} disabled={sections.length === 0}>
               <Download className="size-4" /> Export campaign
             </Button>
@@ -199,7 +213,7 @@ function CampaignWorkspace() {
           </div>
         ) : (
           <>
-            <Tabs value={active} onValueChange={(value) => setActive(value as SectionType)} className="mt-8">
+            <Tabs id="campaign-sections" value={active} onValueChange={(value) => setActive(value as SectionType)} className="mt-8">
               <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
                 {SECTION_TYPES.map((type) => (
                   <TabsTrigger key={type} value={type} disabled={!sectionByType.has(type)}>
@@ -269,7 +283,46 @@ function CampaignWorkspace() {
             </div>
           </>
         )}
+
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+          <NextSteps
+            campaignId={id}
+            onGenerateAll={() => generateAllMutation.mutate()}
+            onSection={(section) => {
+              setActive(section);
+              scrollToId("campaign-sections");
+            }}
+            onReview={() => scrollToId("campaign-review")}
+            onAsk={() => scrollToId("ask-snapbrief")}
+          />
+          <div id="ask-snapbrief">
+            <AskSnapBrief campaignId={id} />
+          </div>
+        </div>
+
+        <div id="campaign-review" className="mt-6">
+          <CampaignReview
+            campaignId={id}
+            review={(campaign as unknown as { review?: unknown }).review as never}
+            onSection={(section) => {
+              setActive(section);
+              scrollToId("campaign-sections");
+            }}
+            onAsk={() => scrollToId("ask-snapbrief")}
+          />
+        </div>
+
+        <div className="mt-6">
+          <CreativeBibleEditor
+            campaignId={id}
+            creativeBible={(campaign as unknown as { creative_bible?: unknown }).creative_bible ?? null}
+          />
+        </div>
       </div>
     </AppShell>
   );
+}
+
+function scrollToId(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
