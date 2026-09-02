@@ -11,7 +11,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, Plus, Settings, User2 } from "lucide-react";
+import { LayoutDashboard, LogOut, Palette, Plug, Plus, Settings, User2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -48,6 +48,8 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
 
           <nav className="hidden items-center gap-1 md:flex">
             <NavLink to="/dashboard" icon={<LayoutDashboard className="size-4" />} label="Dashboard" />
+            <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
+            <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/settings" icon={<Settings className="size-4" />} label="Settings" />
           </nav>
 
