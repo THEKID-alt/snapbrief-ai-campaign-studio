@@ -366,31 +366,6 @@ export const runVariations = createServerFn({ method: "POST" })
     }
   });
 
-async function loadVariations(
-  supabase: Awaited<ReturnType<typeof requireSupabaseAuthTypeHelper>>,
-  id: string,
-  userId: string,
-) {
-  const { variationsSchema } = await import("./production-schema");
-  const { data: row, error } = await supabase
-    .from("campaigns")
-    .select("variations")
-    .eq("id", id)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  const parsed = variationsSchema.safeParse(row?.variations);
-  if (!parsed.success) throw new Error("Generate variations first.");
-  return parsed.data;
-}
-
-// Type-only helper so `loadVariations` can accept the middleware's client.
-declare function requireSupabaseAuthTypeHelper(): Promise<
-  Parameters<Parameters<typeof requireSupabaseAuth.middleware>[0][number]["_types"]["send"]> extends never
-    ? never
-    : never
->;
-
 export const reworkVariationFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -484,7 +459,8 @@ export const selectVariation = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), variationId: z.string().max(60) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { variationsSchema, creativeBibleFromVariation } = await import("./production-helpers");
+    const { variationsSchema } = await import("./production-schema");
+    const { creativeBibleSchema } = await import("./intelligence-schema");
     const { data: row, error: loadError } = await context.supabase
       .from("campaigns")
       .select("variations, creative_bible")
@@ -500,14 +476,24 @@ export const selectVariation = createServerFn({ method: "POST" })
       : null;
     if (data.variationId && !chosen) throw new Error("Variation not found");
 
-    const update: Record<string, unknown> = { selected_variation_id: data.variationId || null };
+    let bible: Json | undefined;
     if (chosen) {
-      update["creative_bible"] = creativeBibleFromVariation(row?.creative_bible ?? null, chosen);
+      const existing = creativeBibleSchema.safeParse(row?.creative_bible ?? {});
+      const base = existing.success ? existing.data : creativeBibleSchema.parse({});
+      bible = creativeBibleSchema.parse({
+        ...base,
+        coreMessage: chosen.message || base.coreMessage,
+        cta: chosen.cta || base.cta,
+        visualStyle: chosen.visualDirection || base.visualStyle,
+      }) as unknown as Json;
     }
 
     const { error } = await context.supabase
       .from("campaigns")
-      .update(update)
+      .update({
+        selected_variation_id: data.variationId || null,
+        ...(bible ? { creative_bible: bible } : {}),
+      })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
