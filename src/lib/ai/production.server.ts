@@ -15,8 +15,6 @@ import type { z } from "zod";
 import {
   aiVariationSetSchema,
   productionPlanSchema,
-  storyboardFrameSchema,
-  shotSchema,
   type Lever,
   type PlanPart,
   type ProductionPlan,
@@ -105,15 +103,12 @@ export async function regeneratePlanPart(
     .join("\n");
 
   if (part === "hook") {
-    const { value } = await json(
-      storyboardFrameSchema.pick({}).extend({}).or(productionPlanSchema.pick({ hook: true })),
-      {
-        label: "the hook",
-        temperature: 0.95,
-        prompt: `${base}Rewrite only the opening hook so it stops the scroll in the first 2 seconds. Return JSON: {"hook":string}`,
-      },
-    );
-    return { ...plan, ...(value as { hook: string }), updatedAt: new Date().toISOString() };
+    const { value } = await json(productionPlanSchema.pick({ hook: true }), {
+      label: "the hook",
+      temperature: 0.95,
+      prompt: `${base}Rewrite only the opening hook so it stops the scroll in the first 2 seconds. Return JSON: {"hook":string}`,
+    });
+    return { ...plan, hook: value.hook, updatedAt: new Date().toISOString() };
   }
 
   if (part === "script") {
@@ -248,6 +243,3 @@ export async function improveText(
   if (!text || !text.trim()) throw new AiError("malformed", "The AI did not return rewritten copy.");
   return text.trim();
 }
-
-export type { Shot } from "../production-schema";
-export const _shotSchema = shotSchema;
