@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.15"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -241,6 +241,7 @@ export type Database = {
           creative_bible: Json | null
           extra_notes: string | null
           generated_at: string | null
+          hooks: Json | null
           id: string
           intelligence: Json | null
           is_demo: boolean
@@ -250,12 +251,15 @@ export type Database = {
           persona: Json | null
           product: Json
           product_url: string | null
+          production_plan: Json | null
           review: Json | null
           selected_angle: string | null
+          selected_variation_id: string | null
           status: string
           style: Json
           updated_at: string
           user_id: string
+          variations: Json | null
         }
         Insert: {
           angles?: Json | null
@@ -270,6 +274,7 @@ export type Database = {
           creative_bible?: Json | null
           extra_notes?: string | null
           generated_at?: string | null
+          hooks?: Json | null
           id?: string
           intelligence?: Json | null
           is_demo?: boolean
@@ -279,12 +284,15 @@ export type Database = {
           persona?: Json | null
           product?: Json
           product_url?: string | null
+          production_plan?: Json | null
           review?: Json | null
           selected_angle?: string | null
+          selected_variation_id?: string | null
           status?: string
           style?: Json
           updated_at?: string
           user_id: string
+          variations?: Json | null
         }
         Update: {
           angles?: Json | null
@@ -299,6 +307,7 @@ export type Database = {
           creative_bible?: Json | null
           extra_notes?: string | null
           generated_at?: string | null
+          hooks?: Json | null
           id?: string
           intelligence?: Json | null
           is_demo?: boolean
@@ -308,12 +317,15 @@ export type Database = {
           persona?: Json | null
           product?: Json
           product_url?: string | null
+          production_plan?: Json | null
           review?: Json | null
           selected_angle?: string | null
+          selected_variation_id?: string | null
           status?: string
           style?: Json
           updated_at?: string
           user_id?: string
+          variations?: Json | null
         }
         Relationships: []
       }
