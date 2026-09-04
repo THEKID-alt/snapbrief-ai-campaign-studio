@@ -186,6 +186,47 @@ export type Database = {
           },
         ]
       }
+      campaign_section_versions: {
+        Row: {
+          campaign_id: string
+          content: Json
+          created_at: string
+          id: string
+          note: string | null
+          section_type: string
+          source: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id: string
+          content?: Json
+          created_at?: string
+          id?: string
+          note?: string | null
+          section_type: string
+          source?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          content?: Json
+          created_at?: string
+          id?: string
+          note?: string | null
+          section_type?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_section_versions_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_sections: {
         Row: {
           campaign_id: string
@@ -236,7 +277,9 @@ export type Database = {
           brief: Json | null
           brief_approved_at: string | null
           clarifications: Json | null
+          comparisons: Json | null
           competitors: Json | null
+          consistency_check: Json | null
           created_at: string
           creative_bible: Json | null
           extra_notes: string | null
@@ -249,10 +292,15 @@ export type Database = {
           name: string
           objective: Json
           persona: Json | null
+          persona_ai: Json | null
+          persona_edited_at: string | null
+          platform_adaptations: Json | null
           product: Json
           product_url: string | null
           production_plan: Json | null
           review: Json | null
+          review_history: Json | null
+          saved_hooks: Json | null
           selected_angle: string | null
           selected_variation_id: string | null
           status: string
@@ -269,7 +317,9 @@ export type Database = {
           brief?: Json | null
           brief_approved_at?: string | null
           clarifications?: Json | null
+          comparisons?: Json | null
           competitors?: Json | null
+          consistency_check?: Json | null
           created_at?: string
           creative_bible?: Json | null
           extra_notes?: string | null
@@ -282,10 +332,15 @@ export type Database = {
           name: string
           objective?: Json
           persona?: Json | null
+          persona_ai?: Json | null
+          persona_edited_at?: string | null
+          platform_adaptations?: Json | null
           product?: Json
           product_url?: string | null
           production_plan?: Json | null
           review?: Json | null
+          review_history?: Json | null
+          saved_hooks?: Json | null
           selected_angle?: string | null
           selected_variation_id?: string | null
           status?: string
@@ -302,7 +357,9 @@ export type Database = {
           brief?: Json | null
           brief_approved_at?: string | null
           clarifications?: Json | null
+          comparisons?: Json | null
           competitors?: Json | null
+          consistency_check?: Json | null
           created_at?: string
           creative_bible?: Json | null
           extra_notes?: string | null
@@ -315,10 +372,15 @@ export type Database = {
           name?: string
           objective?: Json
           persona?: Json | null
+          persona_ai?: Json | null
+          persona_edited_at?: string | null
+          platform_adaptations?: Json | null
           product?: Json
           product_url?: string | null
           production_plan?: Json | null
           review?: Json | null
+          review_history?: Json | null
+          saved_hooks?: Json | null
           selected_angle?: string | null
           selected_variation_id?: string | null
           status?: string

@@ -1,0 +1,210 @@
+import { z } from "zod";
+
+/**
+ * Schemas for platform adaptation, cross-platform consistency, campaign health
+ * and A/B comparison. Everything the AI returns is validated here before it is
+ * persisted on the campaign row, so the UI never renders raw model output.
+ */
+
+export const PLATFORMS = ["instagram", "tiktok", "facebook", "linkedin", "email", "landing"] as const;
+export type PlatformId = (typeof PLATFORMS)[number];
+
+export const PLATFORM_LABELS: Record<PlatformId, string> = {
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  facebook: "Facebook",
+  linkedin: "LinkedIn",
+  email: "Email",
+  landing: "Landing page",
+};
+
+export const PLATFORM_BRIEFS: Record<PlatformId, string> = {
+  instagram:
+    "Visual-first feed/reel caption. Hook in the first line, 80-150 words, warm and aspirational, 3-6 relevant hashtags, one clear CTA.",
+  tiktok:
+    "Native short-form video script. Spoken, casual, fast. Hook within 2 seconds, beat-by-beat lines with rough timings, 15-30 seconds, on-screen text cues, 3-5 hashtags.",
+  facebook:
+    "Conversational feed post for a slightly older audience. 60-120 words, plain language, benefit-led, one link-style CTA. No hashtag spam (0-2 max).",
+  linkedin:
+    "Professional, credibility-led post. 100-200 words, outcome and value framing, no hype or emoji spam, first-person where natural, clear professional CTA.",
+  email:
+    "Marketing email: subject line, preview text, greeting, 120-220 word body in short paragraphs, single primary CTA button label, sign-off.",
+  landing:
+    "Landing page copy: headline, subheadline, 3 benefit blocks with title + line, short social-proof or reassurance line, primary CTA and secondary CTA.",
+};
+
+export const platformAdaptationSchema = z.object({
+  platform: z.enum(PLATFORMS),
+  format: z.string().default(""),
+  tone: z.string().default(""),
+  headline: z.string().default(""),
+  body: z.string().default(""),
+  cta: z.string().default(""),
+  hashtags: z.array(z.string()).default([]),
+  notes: z.string().default(""),
+  edited: z.boolean().default(false),
+  model: z.string().default(""),
+  updatedAt: z.string().default(""),
+});
+export type PlatformAdaptation = z.infer<typeof platformAdaptationSchema>;
+
+export const platformAdaptationsSchema = z.object({
+  items: z.array(platformAdaptationSchema).default([]),
+  updatedAt: z.string().default(""),
+});
+export type PlatformAdaptations = z.infer<typeof platformAdaptationsSchema>;
+
+/** Model-facing shape (platform is assigned by the server). */
+export const aiAdaptationSchema = z.object({
+  format: z.string().default(""),
+  tone: z.string().default(""),
+  headline: z.string().default(""),
+  body: z.string().min(1),
+  cta: z.string().default(""),
+  hashtags: z.array(z.string()).default([]),
+  notes: z.string().default(""),
+});
+
+/* ---------------- Cross-platform consistency ---------------- */
+
+export const CONSISTENCY_DIMENSIONS = [
+  "brandIdentity",
+  "coreMessage",
+  "cta",
+  "productTruth",
+  "creativeSystem",
+] as const;
+export type ConsistencyDimension = (typeof CONSISTENCY_DIMENSIONS)[number];
+
+export const CONSISTENCY_LABELS: Record<ConsistencyDimension, string> = {
+  brandIdentity: "Brand identity",
+  coreMessage: "Core message",
+  cta: "Call to action",
+  productTruth: "Product truth",
+  creativeSystem: "Creative system",
+};
+
+export const consistencyIssueSchema = z.object({
+  dimension: z.enum(CONSISTENCY_DIMENSIONS).default("coreMessage"),
+  platform: z.string().default(""),
+  severity: z.enum(["high", "medium", "low"]).default("medium"),
+  problem: z.string().default(""),
+  fix: z.string().default(""),
+  intentional: z.boolean().default(false),
+});
+export type ConsistencyIssue = z.infer<typeof consistencyIssueSchema>;
+
+export const consistencyCheckSchema = z.object({
+  score: z.number().min(0).max(100).default(0),
+  summary: z.string().default(""),
+  scores: z
+    .object({
+      brandIdentity: z.number().min(0).max(100).default(0),
+      coreMessage: z.number().min(0).max(100).default(0),
+      cta: z.number().min(0).max(100).default(0),
+      productTruth: z.number().min(0).max(100).default(0),
+      creativeSystem: z.number().min(0).max(100).default(0),
+    })
+    .default({}),
+  issues: z.array(consistencyIssueSchema).default([]),
+  intentionalDifferences: z.array(z.string()).default([]),
+  platformsChecked: z.array(z.string()).default([]),
+  model: z.string().default(""),
+  updatedAt: z.string().default(""),
+});
+export type ConsistencyCheck = z.infer<typeof consistencyCheckSchema>;
+
+/* ---------------- Campaign health ---------------- */
+
+export const HEALTH_DIMENSIONS = [
+  "clarity",
+  "persuasion",
+  "consistency",
+  "quality",
+  "ctaStrength",
+  "completeness",
+] as const;
+export type HealthDimension = (typeof HEALTH_DIMENSIONS)[number];
+
+export const HEALTH_LABELS: Record<HealthDimension, string> = {
+  clarity: "Clarity",
+  persuasion: "Persuasion",
+  consistency: "Consistency",
+  quality: "Quality",
+  ctaStrength: "CTA strength",
+  completeness: "Completeness",
+};
+
+export const healthSchema = z.object({
+  score: z.number().min(0).max(100),
+  summary: z.string().default(""),
+  dimensions: z
+    .object({
+      clarity: z.number().min(0).max(100).default(0),
+      persuasion: z.number().min(0).max(100).default(0),
+      consistency: z.number().min(0).max(100).default(0),
+      quality: z.number().min(0).max(100).default(0),
+      ctaStrength: z.number().min(0).max(100).default(0),
+      completeness: z.number().min(0).max(100).default(0),
+    })
+    .default({}),
+  strengths: z.array(z.string()).default([]),
+  weaknesses: z.array(z.string()).default([]),
+  recommendations: z
+    .array(
+      z.object({
+        title: z.string().default(""),
+        detail: z.string().default(""),
+        priority: z.enum(["high", "medium", "low"]).default("medium"),
+        target: z.string().default(""),
+      }),
+    )
+    .default([]),
+  warnings: z.array(z.string()).default([]),
+  /** True when the reviewed content included seeded demo sections. */
+  demoData: z.boolean().default(false),
+  sectionsReviewed: z.number().int().nonnegative().default(0),
+  model: z.string().default(""),
+  createdAt: z.string().default(""),
+});
+export type CampaignHealth = z.infer<typeof healthSchema>;
+
+export const healthHistorySchema = z.object({
+  items: z.array(healthSchema).default([]),
+});
+
+/* ---------------- A/B comparison ---------------- */
+
+export const comparisonSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["variation", "asset", "adaptation"]).default("variation"),
+  leftId: z.string().default(""),
+  rightId: z.string().default(""),
+  leftLabel: z.string().default(""),
+  rightLabel: z.string().default(""),
+  winner: z.enum(["left", "right", "undecided"]).default("undecided"),
+  notes: z.string().default(""),
+  createdAt: z.string().default(""),
+  updatedAt: z.string().default(""),
+});
+export type Comparison = z.infer<typeof comparisonSchema>;
+
+export const comparisonsSchema = z.object({
+  items: z.array(comparisonSchema).default([]),
+});
+
+/* ---------------- Saved hooks ---------------- */
+
+export const savedHookSchema = z.object({
+  id: z.string(),
+  hook: z.string(),
+  why: z.string().default(""),
+  style: z.string().default(""),
+  channel: z.string().default(""),
+  savedAt: z.string().default(""),
+});
+export type SavedHook = z.infer<typeof savedHookSchema>;
+
+export const savedHooksSchema = z.object({
+  items: z.array(savedHookSchema).default([]),
+});
