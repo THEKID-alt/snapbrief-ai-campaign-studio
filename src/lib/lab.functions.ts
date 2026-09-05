@@ -320,7 +320,7 @@ export const runVariations = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         levers: z.array(leverEnum).max(6).default([]),
-        count: z.number().int().min(1).max(6).default(4),
+        count: z.number().int().min(1).max(10).default(4),
         instruction: z.string().max(1000).optional(),
       })
       .parse(input),
