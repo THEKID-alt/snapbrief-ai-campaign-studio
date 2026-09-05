@@ -61,13 +61,13 @@ export const improveSectionFn = createServerFn({ method: "POST" })
 
     const { ctx } = await campaignContext(context.supabase, data.campaignId, context.userId);
 
-    let improved: unknown;
+    let improved: Json;
     try {
-      improved = await improveSection(ctx, {
+      improved = (await improveSection(ctx, {
         sectionType: data.sectionType,
         current: section.content,
         ...(data.instruction ? { instruction: data.instruction } : {}),
-      });
+      })) as Json;
     } catch (error) {
       throw new Error(aiErrorMessage(error));
     }
@@ -85,7 +85,7 @@ export const improveSectionFn = createServerFn({ method: "POST" })
 
     const { error: updateError } = await context.supabase
       .from("campaign_sections")
-      .update({ content: improved as Json, is_demo: false })
+      .update({ content: improved, is_demo: false })
       .eq("id", section.id)
       .eq("user_id", context.userId);
     if (updateError) throw new Error(updateError.message);
