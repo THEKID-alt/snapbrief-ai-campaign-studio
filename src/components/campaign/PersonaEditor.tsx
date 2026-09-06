@@ -139,11 +139,13 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
             {LIST_FIELDS.map(([key, label]) => (
               <ListEditor
                 key={String(key)}
+                id={`persona-${String(key)}`}
                 label={label}
-                items={(draft[key] as string[]) ?? []}
+                value={(draft[key] as string[]) ?? []}
                 onChange={(items) => set(key, items)}
               />
             ))}
+
           </div>
           <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
             {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}

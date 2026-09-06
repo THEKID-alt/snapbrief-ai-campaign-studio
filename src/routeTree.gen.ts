@@ -16,9 +16,11 @@ import { Route as AuthenticatedBrandKitRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProvidersRouteImport } from './routes/_authenticated/providers'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedBuilderIdRouteImport } from './routes/_authenticated/builder.$id'
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
 import { Route as AuthenticatedDirectorIdRouteImport } from './routes/_authenticated/director.$id'
+import { Route as AuthenticatedLabIdRouteImport } from './routes/_authenticated/lab.$id'
 import { Route as AuthenticatedOnboardingIdRouteImport } from './routes/_authenticated/onboarding.$id'
 import { Route as AuthenticatedStudioIdRouteImport } from './routes/_authenticated/studio.$id'
 
@@ -56,6 +58,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBuilderIdRoute = AuthenticatedBuilderIdRouteImport.update({
+  id: '/builder/$id',
+  path: '/builder/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCampaignsIdRoute =
   AuthenticatedCampaignsIdRouteImport.update({
     id: '/campaigns/$id',
@@ -71,6 +78,11 @@ const AuthenticatedCampaignsNewRoute =
 const AuthenticatedDirectorIdRoute = AuthenticatedDirectorIdRouteImport.update({
   id: '/director/$id',
   path: '/director/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLabIdRoute = AuthenticatedLabIdRouteImport.update({
+  id: '/lab/$id',
+  path: '/lab/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedOnboardingIdRoute =
@@ -92,9 +104,11 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/director/$id': typeof AuthenticatedDirectorIdRoute
+  '/lab/$id': typeof AuthenticatedLabIdRoute
   '/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
   '/studio/$id': typeof AuthenticatedStudioIdRoute
 }
@@ -105,9 +119,11 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/director/$id': typeof AuthenticatedDirectorIdRoute
+  '/lab/$id': typeof AuthenticatedLabIdRoute
   '/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
   '/studio/$id': typeof AuthenticatedStudioIdRoute
 }
@@ -120,9 +136,11 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/providers': typeof AuthenticatedProvidersRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/_authenticated/director/$id': typeof AuthenticatedDirectorIdRoute
+  '/_authenticated/lab/$id': typeof AuthenticatedLabIdRoute
   '/_authenticated/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
   '/_authenticated/studio/$id': typeof AuthenticatedStudioIdRoute
 }
@@ -135,9 +153,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/providers'
     | '/settings'
+    | '/builder/$id'
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/director/$id'
+    | '/lab/$id'
     | '/onboarding/$id'
     | '/studio/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -148,9 +168,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/providers'
     | '/settings'
+    | '/builder/$id'
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/director/$id'
+    | '/lab/$id'
     | '/onboarding/$id'
     | '/studio/$id'
   id:
@@ -162,9 +184,11 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/providers'
     | '/_authenticated/settings'
+    | '/_authenticated/builder/$id'
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
     | '/_authenticated/director/$id'
+    | '/_authenticated/lab/$id'
     | '/_authenticated/onboarding/$id'
     | '/_authenticated/studio/$id'
   fileRoutesById: FileRoutesById
@@ -226,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/builder/$id': {
+      id: '/_authenticated/builder/$id'
+      path: '/builder/$id'
+      fullPath: '/builder/$id'
+      preLoaderRoute: typeof AuthenticatedBuilderIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/campaigns/$id': {
       id: '/_authenticated/campaigns/$id'
       path: '/campaigns/$id'
@@ -245,6 +276,13 @@ declare module '@tanstack/react-router' {
       path: '/director/$id'
       fullPath: '/director/$id'
       preLoaderRoute: typeof AuthenticatedDirectorIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lab/$id': {
+      id: '/_authenticated/lab/$id'
+      path: '/lab/$id'
+      fullPath: '/lab/$id'
+      preLoaderRoute: typeof AuthenticatedLabIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/onboarding/$id': {
@@ -269,9 +307,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedProvidersRoute: typeof AuthenticatedProvidersRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedBuilderIdRoute: typeof AuthenticatedBuilderIdRoute
   AuthenticatedCampaignsIdRoute: typeof AuthenticatedCampaignsIdRoute
   AuthenticatedCampaignsNewRoute: typeof AuthenticatedCampaignsNewRoute
   AuthenticatedDirectorIdRoute: typeof AuthenticatedDirectorIdRoute
+  AuthenticatedLabIdRoute: typeof AuthenticatedLabIdRoute
   AuthenticatedOnboardingIdRoute: typeof AuthenticatedOnboardingIdRoute
   AuthenticatedStudioIdRoute: typeof AuthenticatedStudioIdRoute
 }
@@ -281,9 +321,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedProvidersRoute: AuthenticatedProvidersRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedBuilderIdRoute: AuthenticatedBuilderIdRoute,
   AuthenticatedCampaignsIdRoute: AuthenticatedCampaignsIdRoute,
   AuthenticatedCampaignsNewRoute: AuthenticatedCampaignsNewRoute,
   AuthenticatedDirectorIdRoute: AuthenticatedDirectorIdRoute,
+  AuthenticatedLabIdRoute: AuthenticatedLabIdRoute,
   AuthenticatedOnboardingIdRoute: AuthenticatedOnboardingIdRoute,
   AuthenticatedStudioIdRoute: AuthenticatedStudioIdRoute,
 }
