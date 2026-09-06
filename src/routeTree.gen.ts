@@ -20,6 +20,7 @@ import { Route as AuthenticatedBuilderIdRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
 import { Route as AuthenticatedDirectorIdRouteImport } from './routes/_authenticated/director.$id'
+import { Route as AuthenticatedLabIdRouteImport } from './routes/_authenticated/lab.$id'
 import { Route as AuthenticatedOnboardingIdRouteImport } from './routes/_authenticated/onboarding.$id'
 import { Route as AuthenticatedStudioIdRouteImport } from './routes/_authenticated/studio.$id'
 
@@ -79,6 +80,11 @@ const AuthenticatedDirectorIdRoute = AuthenticatedDirectorIdRouteImport.update({
   path: '/director/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLabIdRoute = AuthenticatedLabIdRouteImport.update({
+  id: '/lab/$id',
+  path: '/lab/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOnboardingIdRoute =
   AuthenticatedOnboardingIdRouteImport.update({
     id: '/onboarding/$id',
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/director/$id': typeof AuthenticatedDirectorIdRoute
+  '/lab/$id': typeof AuthenticatedLabIdRoute
   '/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
   '/studio/$id': typeof AuthenticatedStudioIdRoute
 }
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/director/$id': typeof AuthenticatedDirectorIdRoute
+  '/lab/$id': typeof AuthenticatedLabIdRoute
   '/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
   '/studio/$id': typeof AuthenticatedStudioIdRoute
 }
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/_authenticated/director/$id': typeof AuthenticatedDirectorIdRoute
+  '/_authenticated/lab/$id': typeof AuthenticatedLabIdRoute
   '/_authenticated/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
   '/_authenticated/studio/$id': typeof AuthenticatedStudioIdRoute
 }
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/director/$id'
+    | '/lab/$id'
     | '/onboarding/$id'
     | '/studio/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/director/$id'
+    | '/lab/$id'
     | '/onboarding/$id'
     | '/studio/$id'
   id:
@@ -177,6 +188,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
     | '/_authenticated/director/$id'
+    | '/_authenticated/lab/$id'
     | '/_authenticated/onboarding/$id'
     | '/_authenticated/studio/$id'
   fileRoutesById: FileRoutesById
@@ -266,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDirectorIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/lab/$id': {
+      id: '/_authenticated/lab/$id'
+      path: '/lab/$id'
+      fullPath: '/lab/$id'
+      preLoaderRoute: typeof AuthenticatedLabIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/onboarding/$id': {
       id: '/_authenticated/onboarding/$id'
       path: '/onboarding/$id'
@@ -292,6 +311,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCampaignsIdRoute: typeof AuthenticatedCampaignsIdRoute
   AuthenticatedCampaignsNewRoute: typeof AuthenticatedCampaignsNewRoute
   AuthenticatedDirectorIdRoute: typeof AuthenticatedDirectorIdRoute
+  AuthenticatedLabIdRoute: typeof AuthenticatedLabIdRoute
   AuthenticatedOnboardingIdRoute: typeof AuthenticatedOnboardingIdRoute
   AuthenticatedStudioIdRoute: typeof AuthenticatedStudioIdRoute
 }
@@ -305,6 +325,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCampaignsIdRoute: AuthenticatedCampaignsIdRoute,
   AuthenticatedCampaignsNewRoute: AuthenticatedCampaignsNewRoute,
   AuthenticatedDirectorIdRoute: AuthenticatedDirectorIdRoute,
+  AuthenticatedLabIdRoute: AuthenticatedLabIdRoute,
   AuthenticatedOnboardingIdRoute: AuthenticatedOnboardingIdRoute,
   AuthenticatedStudioIdRoute: AuthenticatedStudioIdRoute,
 }
