@@ -22,6 +22,7 @@ import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authent
 import { Route as AuthenticatedDirectorIdRouteImport } from './routes/_authenticated/director.$id'
 import { Route as AuthenticatedLabIdRouteImport } from './routes/_authenticated/lab.$id'
 import { Route as AuthenticatedOnboardingIdRouteImport } from './routes/_authenticated/onboarding.$id'
+import { Route as AuthenticatedPlatformsIdRouteImport } from './routes/_authenticated/platforms.$id'
 import { Route as AuthenticatedStudioIdRouteImport } from './routes/_authenticated/studio.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -91,6 +92,12 @@ const AuthenticatedOnboardingIdRoute =
     path: '/onboarding/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPlatformsIdRoute =
+  AuthenticatedPlatformsIdRouteImport.update({
+    id: '/platforms/$id',
+    path: '/platforms/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedStudioIdRoute = AuthenticatedStudioIdRouteImport.update({
   id: '/studio/$id',
   path: '/studio/$id',
@@ -110,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/director/$id': typeof AuthenticatedDirectorIdRoute
   '/lab/$id': typeof AuthenticatedLabIdRoute
   '/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
+  '/platforms/$id': typeof AuthenticatedPlatformsIdRoute
   '/studio/$id': typeof AuthenticatedStudioIdRoute
 }
 export interface FileRoutesByTo {
@@ -125,6 +133,7 @@ export interface FileRoutesByTo {
   '/director/$id': typeof AuthenticatedDirectorIdRoute
   '/lab/$id': typeof AuthenticatedLabIdRoute
   '/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
+  '/platforms/$id': typeof AuthenticatedPlatformsIdRoute
   '/studio/$id': typeof AuthenticatedStudioIdRoute
 }
 export interface FileRoutesById {
@@ -142,6 +151,7 @@ export interface FileRoutesById {
   '/_authenticated/director/$id': typeof AuthenticatedDirectorIdRoute
   '/_authenticated/lab/$id': typeof AuthenticatedLabIdRoute
   '/_authenticated/onboarding/$id': typeof AuthenticatedOnboardingIdRoute
+  '/_authenticated/platforms/$id': typeof AuthenticatedPlatformsIdRoute
   '/_authenticated/studio/$id': typeof AuthenticatedStudioIdRoute
 }
 export interface FileRouteTypes {
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/director/$id'
     | '/lab/$id'
     | '/onboarding/$id'
+    | '/platforms/$id'
     | '/studio/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/director/$id'
     | '/lab/$id'
     | '/onboarding/$id'
+    | '/platforms/$id'
     | '/studio/$id'
   id:
     | '__root__'
@@ -190,6 +202,7 @@ export interface FileRouteTypes {
     | '/_authenticated/director/$id'
     | '/_authenticated/lab/$id'
     | '/_authenticated/onboarding/$id'
+    | '/_authenticated/platforms/$id'
     | '/_authenticated/studio/$id'
   fileRoutesById: FileRoutesById
 }
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOnboardingIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/platforms/$id': {
+      id: '/_authenticated/platforms/$id'
+      path: '/platforms/$id'
+      fullPath: '/platforms/$id'
+      preLoaderRoute: typeof AuthenticatedPlatformsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/studio/$id': {
       id: '/_authenticated/studio/$id'
       path: '/studio/$id'
@@ -313,6 +333,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDirectorIdRoute: typeof AuthenticatedDirectorIdRoute
   AuthenticatedLabIdRoute: typeof AuthenticatedLabIdRoute
   AuthenticatedOnboardingIdRoute: typeof AuthenticatedOnboardingIdRoute
+  AuthenticatedPlatformsIdRoute: typeof AuthenticatedPlatformsIdRoute
   AuthenticatedStudioIdRoute: typeof AuthenticatedStudioIdRoute
 }
 
@@ -327,6 +348,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDirectorIdRoute: AuthenticatedDirectorIdRoute,
   AuthenticatedLabIdRoute: AuthenticatedLabIdRoute,
   AuthenticatedOnboardingIdRoute: AuthenticatedOnboardingIdRoute,
+  AuthenticatedPlatformsIdRoute: AuthenticatedPlatformsIdRoute,
   AuthenticatedStudioIdRoute: AuthenticatedStudioIdRoute,
 }
 

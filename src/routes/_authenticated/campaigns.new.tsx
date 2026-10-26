@@ -51,6 +51,8 @@ function NewCampaign() {
   const [images, setImages] = useState<UploadedImage[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [imagesAttached, setImagesAttached] = useState(false);
 
   const fetchProfile = useServerFn(getProfile);
   const create = useServerFn(createCampaign);
@@ -107,8 +109,9 @@ function NewCampaign() {
 
     setBusy(true);
     try {
-      const { id } = await create({ data: { brief: parsed.data } });
-      if (images.length) {
+      const id = createdId ?? (await create({ data: { brief: parsed.data } })).id;
+      setCreatedId(id);
+      if (images.length && !imagesAttached) {
         await attach({
           data: {
             campaignId: id,
@@ -120,6 +123,7 @@ function NewCampaign() {
             })),
           },
         });
+        setImagesAttached(true);
       }
       const result = await generate({ data: { id } });
       toast.success("Campaign generated", {
@@ -127,7 +131,7 @@ function NewCampaign() {
       });
       await navigate({ to: "/campaigns/$id", params: { id } });
     } catch (error) {
-      toast.error("Generation failed", { description: (error as Error).message });
+      toast.error("Campaign could not finish", { description: `${(error as Error).message} Any saved draft is available from your dashboard; retrying here will not create another campaign.` });
     } finally {
       setBusy(false);
     }

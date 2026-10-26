@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { deleteCampaign, duplicateCampaign, listCampaigns } from "@/lib/campaigns.functions";
+import { deleteCampaign, duplicateCampaign, listCampaigns, renameCampaign } from "@/lib/campaigns.functions";
 import { getProfile } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,6 +53,7 @@ function Dashboard() {
   const fetchProfile = useServerFn(getProfile);
   const duplicate = useServerFn(duplicateCampaign);
   const remove = useServerFn(deleteCampaign);
+  const rename = useServerFn(renameCampaign);
 
   const campaignsQuery = useQuery({
     queryKey: ["campaigns"],
@@ -78,6 +79,12 @@ function Dashboard() {
       toast.success("Campaign deleted");
     },
     onError: (error: Error) => toast.error("Could not delete", { description: error.message }),
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: (data: { id: string; name: string }) => rename({ data }),
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["campaigns"] }); toast.success("Campaign renamed"); },
+    onError: (error: Error) => toast.error("Could not rename", { description: error.message }),
   });
 
   const campaigns = campaignsQuery.data ?? [];
@@ -106,7 +113,7 @@ function Dashboard() {
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {campaigns.length} campaign{campaigns.length === 1 ? "" : "s"} · {creditsUsed} of {creditsLimit}{" "}
-              generations used this cycle
+              generations recorded
             </p>
           </div>
           <Button asChild size="lg">
@@ -202,10 +209,17 @@ function Dashboard() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => duplicateMutation.mutate(campaign.id)}>
+                          <DropdownMenuItem disabled={renameMutation.isPending} onClick={() => {
+                            const name = window.prompt("Campaign name", campaign.name)?.trim();
+                            if (!name || name === campaign.name) return;
+                            if (name.length < 2 || name.length > 160) { toast.error("Use a name between 2 and 160 characters."); return; }
+                            renameMutation.mutate({ id: campaign.id, name });
+                          }}>Rename</DropdownMenuItem>
+                          <DropdownMenuItem disabled={duplicateMutation.isPending} onClick={() => duplicateMutation.mutate(campaign.id)}>
                             <Copy className="size-4" /> Duplicate
                           </DropdownMenuItem>
                           <DropdownMenuItem
+                            disabled={deleteMutation.isPending}
                             className="text-destructive focus:text-destructive"
                             onClick={() => {
                               if (window.confirm(`Delete "${campaign.name}"? This cannot be undone.`)) {

@@ -28,7 +28,7 @@ export function ImageUploader({ userId, value, onChange }: Props) {
   const [busy, setBusy] = useState(false);
 
   const handleFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
+    if (!files?.length || busy) return;
     const selected = Array.from(files).slice(0, MAX_FILES - value.length);
     if (!selected.length) {
       toast.error(`You can attach up to ${MAX_FILES} images.`);
@@ -73,7 +73,9 @@ export function ImageUploader({ userId, value, onChange }: Props) {
   };
 
   const remove = async (image: UploadedImage) => {
-    await supabase.storage.from("product-images").remove([image.storage_path]);
+    if (busy) return;
+    const { error } = await supabase.storage.from("product-images").remove([image.storage_path]);
+    if (error) { toast.error("Could not remove image", { description: error.message }); return; }
     URL.revokeObjectURL(image.previewUrl);
     onChange(value.filter((i) => i.storage_path !== image.storage_path));
   };
@@ -101,34 +103,38 @@ export function ImageUploader({ userId, value, onChange }: Props) {
               className="size-full object-cover"
               loading="lazy"
             />
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
+              disabled={busy}
               aria-label={`Remove ${image.file_name}`}
               onClick={() => void remove(image)}
-              className="absolute right-1 top-1 rounded-full bg-background/90 p-1 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+              className="absolute right-1 top-1 size-6 rounded-full bg-background/90 p-1 text-foreground sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
             >
               <X className="size-3.5" />
-            </button>
+            </Button>
           </figure>
         ))}
 
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={() => inputRef.current?.click()}
           disabled={busy || value.length >= MAX_FILES}
           className="flex size-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input text-xs text-muted-foreground transition-colors hover:border-ring hover:text-foreground disabled:opacity-50"
         >
           {busy ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
           {busy ? "Uploading" : "Add image"}
-        </button>
+        </Button>
       </div>
 
       <p className="text-xs text-muted-foreground">
         PNG, JPG, WEBP, GIF or AVIF up to 8 MB. Stored privately and linked to this campaign only.
       </p>
       {value.length > 0 && (
-        <Button type="button" variant="ghost" size="sm" onClick={() => inputRef.current?.click()}>
-          Add or replace images
+        <Button type="button" variant="ghost" size="sm" disabled={busy || value.length >= MAX_FILES} onClick={() => inputRef.current?.click()}>
+          Add images
         </Button>
       )}
     </div>

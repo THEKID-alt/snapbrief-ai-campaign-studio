@@ -45,7 +45,7 @@ export const getPlatformState = createServerFn({ method: "GET" })
       name: row.name,
       adaptations: adaptations.success ? adaptations.data.items : [],
       consistency: consistency.success && consistency.data.updatedAt ? consistency.data : null,
-      health: (items[0] ? healthSchema.safeParse(items[0]) : null)?.success ? items[0]! : null,
+      health: (items[0] ? healthSchema.safeParse(items[0]) : null)?.success ? items[0] ?? null : null,
       healthHistory: items,
       persona: persona.success ? persona.data : null,
       personaAi: personaAi.success ? personaAi.data : null,

@@ -11,6 +11,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { LayoutDashboard, LogOut, Palette, Plug, Plus, Settings, User2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -25,15 +26,18 @@ type AppShellProps = {
 
 export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     const { error } = await supabase.auth.signOut();
     if (error) {
       toast.error("Could not sign out", { description: error.message });
       return;
     }
     toast.success("Signed out");
-    await navigate({ to: "/auth" });
+    await navigate({ to: "/auth", replace: true });
   };
 
   const initials = (name || email || "S").slice(0, 1).toUpperCase();
@@ -78,6 +82,15 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                   {email ?? "Account"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/brand-kit"><Palette className="size-4" /> Brand Kit</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/providers"><Plug className="size-4" /> Providers</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="sm:hidden">
+                  <Link to="/campaigns/new"><Plus className="size-4" /> New campaign</Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/dashboard">
                     <LayoutDashboard className="size-4" /> Dashboard

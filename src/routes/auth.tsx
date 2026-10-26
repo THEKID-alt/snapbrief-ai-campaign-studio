@@ -87,16 +87,22 @@ function AuthPage() {
 
     setBusy(true);
     if (mode === "signup") {
-      const { error: signUpError } = await supabase.auth.signUp({
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth`,
           data: { full_name: fullName },
         },
       });
       setBusy(false);
       if (signUpError) return setError(signUpError.message);
+      if (!signUpData.session) {
+        toast.success("Check your email", { description: "Confirm your email address before signing in." });
+        setMode("signin");
+        setPassword("");
+        return;
+      }
       toast.success("Account created", { description: "Welcome to SnapBrief." });
       await navigate({ to: "/dashboard" });
       return;
@@ -111,10 +117,14 @@ function AuthPage() {
   const signInWithGoogle = async () => {
     setError(null);
     setBusy(true);
-    const result: { error?: unknown; redirected?: boolean } =
-      await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
-      });
+    let result: { error?: unknown; redirected?: boolean };
+    try {
+      result = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/auth` });
+    } catch {
+      setBusy(false);
+      setError("Google sign-in could not connect. Please try again.");
+      return;
+    }
     if (result.error) {
       setBusy(false);
       setError(typeof result.error === "string" ? result.error : "Google sign-in failed");

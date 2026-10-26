@@ -86,7 +86,7 @@ function Landing() {
               <Link to={primaryTo}>{isAuthenticated ? "Dashboard" : "Sign in"}</Link>
             </Button>
             <Button asChild size="sm">
-              <Link to={primaryTo}>
+              <Link to={isAuthenticated ? "/campaigns/new" : "/auth"}>
                 {isAuthenticated ? "New campaign" : "Start free"}
                 <ArrowRight className="size-4" />
               </Link>
@@ -126,7 +126,7 @@ function Landing() {
               </Button>
             </div>
             <p className="mt-4 text-sm text-muted-foreground">
-              {loading ? "\u00A0" : "No credit card required. Free AI credits included."}
+              {loading ? "\u00A0" : "No credit card required."}
             </p>
           </div>
         </section>
