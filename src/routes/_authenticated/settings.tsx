@@ -92,6 +92,11 @@ function SettingsPage() {
             <Skeleton className="h-24 rounded-2xl" />
             <Skeleton className="h-64 rounded-2xl" />
           </div>
+        ) : profileQuery.isError || !profileQuery.data ? (
+          <div role="alert" className="mt-8 space-y-4">
+            <p className="text-sm text-destructive">Settings could not load. Your saved details have not been changed.</p>
+            <Button variant="outline" onClick={() => profileQuery.refetch()}>Try again</Button>
+          </div>
         ) : (
           <form
             className="mt-8 space-y-6"

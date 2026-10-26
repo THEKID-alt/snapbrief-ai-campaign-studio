@@ -33,7 +33,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Compass, Copy, Download, Loader2, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/campaigns/$id")({
@@ -72,11 +72,6 @@ function CampaignWorkspace() {
   const [active, setActive] = useState<SectionType>("strategy");
   const [drafts, setDrafts] = useState<Partial<Record<SectionType, unknown>>>({});
 
-  // Reset local edits whenever fresh server data arrives.
-  useEffect(() => {
-    setDrafts({});
-  }, [campaignQuery.dataUpdatedAt]);
-
   const detail = campaignQuery.data;
   const sections = detail?.sections ?? [];
   const sectionByType = new Map(sections.map((section) => [section.section_type as SectionType, section]));
@@ -85,19 +80,21 @@ function CampaignWorkspace() {
   const isDirty = drafts[active] !== undefined;
 
   const saveMutation = useMutation({
-    mutationFn: () => saveSection({ data: { campaignId: id, sectionType: active, content: activeContent } }),
-    onSuccess: async () => {
+    mutationFn: (args: { sectionType: SectionType; content: unknown }) => saveSection({ data: { campaignId: id, ...args } }),
+    onSuccess: async (_result, args) => {
+      setDrafts(prev => ({ ...prev, [args.sectionType]: undefined }));
       await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
-      toast.success(`${SECTION_LABELS[active]} saved`);
+      toast.success(`${SECTION_LABELS[args.sectionType]} saved`);
     },
     onError: (error: Error) => toast.error("Could not save", { description: error.message }),
   });
 
   const regenerateMutation = useMutation({
-    mutationFn: () => regenerate({ data: { id, sectionType: active } }),
-    onSuccess: async () => {
+    mutationFn: (sectionType: SectionType) => regenerate({ data: { id, sectionType } }),
+    onSuccess: async (_result, sectionType) => {
+      setDrafts(prev => ({ ...prev, [sectionType]: undefined }));
       await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
-      toast.success(`${SECTION_LABELS[active]} regenerated`);
+      toast.success(`${SECTION_LABELS[sectionType]} regenerated`);
     },
     onError: (error: Error) => toast.error("Regeneration failed", { description: error.message }),
   });
@@ -105,6 +102,7 @@ function CampaignWorkspace() {
   const generateAllMutation = useMutation({
     mutationFn: () => generateAll({ data: { id } }),
     onSuccess: async () => {
+      setDrafts({});
       await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
       await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       toast.success("Campaign generated");
@@ -191,7 +189,7 @@ function CampaignWorkspace() {
             <Button variant="outline" onClick={exportAll} disabled={sections.length === 0}>
               <Download className="size-4" /> Export campaign
             </Button>
-            <Button onClick={() => generateAllMutation.mutate()} disabled={generateAllMutation.isPending}>
+            <Button onClick={() => { if (Object.values(drafts).some(value => value !== undefined) && !window.confirm("Regenerate all and discard unsaved edits?")) return; generateAllMutation.mutate(); }} disabled={generateAllMutation.isPending || saveMutation.isPending || regenerateMutation.isPending}>
               {generateAllMutation.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
@@ -224,7 +222,7 @@ function CampaignWorkspace() {
             </Tabs>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => saveMutation.mutate()} disabled={!isDirty || saveMutation.isPending}>
+              <Button size="sm" onClick={() => saveMutation.mutate({ sectionType: active, content: activeContent })} disabled={!isDirty || saveMutation.isPending || generateAllMutation.isPending || regenerateMutation.isPending}>
                 {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
                 Save changes
               </Button>
@@ -239,8 +237,8 @@ function CampaignWorkspace() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => regenerateMutation.mutate()}
-                disabled={regenerateMutation.isPending}
+                onClick={() => { if (isDirty && !window.confirm("Regenerate this section and discard unsaved edits?")) return; regenerateMutation.mutate(active); }}
+                disabled={regenerateMutation.isPending || generateAllMutation.isPending || saveMutation.isPending}
               >
                 {regenerateMutation.isPending ? (
                   <Loader2 className="size-4 animate-spin" />
