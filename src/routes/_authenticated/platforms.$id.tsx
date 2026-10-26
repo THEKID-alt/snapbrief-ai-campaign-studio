@@ -42,7 +42,7 @@ function PlatformsPage() {
     onSuccess: async (_data, action) => { if (typeof action !== "string") setDrafts(prev => ({ ...prev, [action.platform]: undefined })); await client.invalidateQueries({ queryKey: ["platforms", id] }); toast.success("Campaign updated"); },
     onError: (error: Error) => toast.error("Could not update campaign", { description: error.message }),
   });
-  return <AppShell email={user?.email}><div className="mx-auto max-w-5xl">
+  return <AppShell email={user?.email ?? null}><div className="mx-auto max-w-5xl">
     <CampaignNav id={id} current="platforms" />
     <h1 className="mt-6 text-3xl font-semibold">Platforms & health</h1>
     {query.isPending ? <p className="mt-6 text-muted-foreground">Loading campaign…</p> : query.isError ? <div role="alert" className="mt-6"><p>{query.error.message}</p><Button variant="outline" onClick={() => query.refetch()}>Try again</Button></div> : <>

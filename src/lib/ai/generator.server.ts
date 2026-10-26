@@ -6,7 +6,8 @@ import {
 } from "../campaign-schema";
 import { demoSection } from "./demo.server";
 import { sectionPrompt, SYSTEM_PROMPT } from "./prompts.server";
-import { AiError, resolveAiProvider, type AiProvider } from "./provider.server";
+import { AiError, type AiProvider } from "./provider.server";
+import { resolveTextProvider } from "./gemini.server";
 
 export type GeneratedSection = {
   sectionType: SectionType;
@@ -50,7 +51,7 @@ export async function generateCampaign(
   brief: CampaignBrief,
   extraContext?: string,
 ): Promise<GenerationResult> {
-  const provider = resolveAiProvider();
+  const provider = resolveTextProvider();
 
   if (!provider) {
     return {
@@ -89,7 +90,7 @@ export async function regenerateSection(
   strategyContext?: unknown,
   extraContext?: string,
 ): Promise<GeneratedSection & { notice: string }> {
-  const provider = resolveAiProvider();
+  const provider = resolveTextProvider();
   if (!provider) {
     return {
       sectionType: section,

@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep campaign sub-navigation backed by real leaf routes, and comparisons persisted through authenticated server functions; links must never target unfinished placeholders.
+- Campaign child writes must verify both the authenticated owner and the parent campaign, with matching restrictive database policies; checking only a child user_id allows cross-campaign associations.
+- Preserve section drafts across query refetches and clear only explicitly saved or discarded drafts; refetch timestamps are not edit ownership.
