@@ -45,7 +45,8 @@ export const Route = createFileRoute("/_authenticated/director/$id")({
       { property: "og:title", content: "SnapBrief AI Director" },
       {
         property: "og:description",
-        content: "A real production plan for your commercial: storyboard, shot list, camera, lighting and sound.",
+        content:
+          "A real production plan for your commercial: storyboard, shot list, camera, lighting and sound.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -81,7 +82,10 @@ function DirectorPage() {
   const regeneratePart = useServerFn(regeneratePlanSection);
   const savePlan = useServerFn(saveProductionPlan);
 
-  const stateQuery = useQuery({ queryKey: ["lab", id], queryFn: () => fetchState({ data: { id } }) });
+  const stateQuery = useQuery({
+    queryKey: ["lab", id],
+    queryFn: () => fetchState({ data: { id } }),
+  });
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: () => fetchProfile({}) });
   const providerQuery = useQuery({ queryKey: ["providers"], queryFn: () => fetchProviders({}) });
 
@@ -121,7 +125,8 @@ function DirectorPage() {
       await queryClient.invalidateQueries({ queryKey: ["lab", id] });
       toast.success("Production plan ready");
     },
-    onError: (error: Error) => toast.error("Could not build the plan", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not build the plan", { description: error.message }),
   });
 
   const regenerateMutation = useMutation({
@@ -176,9 +181,7 @@ function DirectorPage() {
     return shell(
       <div className="card-surface mt-8 p-10 text-center">
         <h1 className="text-lg font-semibold">Campaign unavailable</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {(stateQuery.error as Error).message}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{(stateQuery.error as Error).message}</p>
       </div>,
     );
   }
@@ -188,17 +191,20 @@ function DirectorPage() {
       <header className="mt-6">
         <h1 className="text-3xl font-semibold tracking-tight">AI Director</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          A real production plan for {stateQuery.data?.name}: concept, hook, script, storyboard, shot list,
-          camera, lighting, sound and CTA. Everything here is editable and saved to your campaign.
+          A real production plan for {stateQuery.data?.name}: concept, hook, script, storyboard,
+          shot list, camera, lighting, sound and CTA. Everything here is editable and saved to your
+          campaign.
         </p>
       </header>
 
       {!textConfigured && (
         <div className="mt-6 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
-          <p className="font-semibold text-destructive">NOT CONFIGURED — AI text generation unavailable</p>
+          <p className="font-semibold text-destructive">
+            NOT CONFIGURED — AI text generation unavailable
+          </p>
           <p className="mt-1 text-muted-foreground">
-            Add {textProvider?.requiredSecrets?.join(" or ") ?? "LOVABLE_API_KEY"} in Project Settings →
-            Secrets. Nothing is invented while the provider is missing.
+            Add {textProvider?.requiredSecrets?.join(" or ") ?? "LOVABLE_API_KEY"} in Project
+            Settings → Secrets. Nothing is invented while the provider is missing.
           </p>
         </div>
       )}
@@ -271,8 +277,16 @@ function DirectorPage() {
             )}
             {plan ? "Rebuild plan" : "Build production plan"}
           </Button>
-          <Button variant="outline" onClick={() => saveMutation.mutate()} disabled={!plan || !dirty || saveMutation.isPending}>
-            {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          <Button
+            variant="outline"
+            onClick={() => saveMutation.mutate()}
+            disabled={!plan || !dirty || saveMutation.isPending}
+          >
+            {saveMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
             Save edits
           </Button>
           {plan && (
@@ -287,7 +301,11 @@ function DirectorPage() {
               <Copy className="size-4" /> Copy plan
             </Button>
           )}
-          {dirty && <span className="self-center text-xs font-medium text-accent-foreground">Unsaved changes</span>}
+          {dirty && (
+            <span className="self-center text-xs font-medium text-accent-foreground">
+              Unsaved changes
+            </span>
+          )}
         </div>
       </section>
 
@@ -295,8 +313,8 @@ function DirectorPage() {
         <div className="card-surface mt-6 p-10 text-center">
           <h2 className="text-lg font-semibold">No production plan yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pick a duration and aspect ratio, then build the plan. The Director uses your brief, persona and
-            creative bible.
+            Pick a duration and aspect ratio, then build the plan. The Director uses your brief,
+            persona and creative bible.
           </p>
         </div>
       ) : (
@@ -385,7 +403,9 @@ function DirectorPage() {
                           onChange={(value) =>
                             set(
                               "storyboard",
-                              plan.storyboard.map((f, i) => (i === index ? { ...f, [key]: value } : f)),
+                              plan.storyboard.map((f, i) =>
+                                i === index ? { ...f, [key]: value } : f,
+                              ),
                             )
                           }
                         />
@@ -404,7 +424,10 @@ function DirectorPage() {
             ) : (
               <div className="mt-4 space-y-3">
                 {plan.shotList.map((shot, index) => (
-                  <div key={index} className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
+                  <div
+                    key={index}
+                    className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2"
+                  >
                     {(
                       [
                         ["shot", "Shot"],
@@ -447,8 +470,8 @@ function DirectorPage() {
                 ))}
               </ul>
               <p className="mt-3 text-xs text-muted-foreground">
-                Generate the image assets in the Creative Studio. Video and audio need an external provider
-                that isn't implemented in this build.
+                Generate the image assets in the Creative Studio. Video and audio need an external
+                provider that isn't implemented in this build.
               </p>
             </section>
           )}

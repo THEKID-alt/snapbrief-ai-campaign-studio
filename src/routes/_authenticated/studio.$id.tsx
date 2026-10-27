@@ -38,7 +38,8 @@ export const Route = createFileRoute("/_authenticated/studio/$id")({
       { title: "Creative Studio — SnapBrief" },
       {
         name: "description",
-        content: "Generate, preview and manage the real campaign images, videos, audio and copy assets.",
+        content:
+          "Generate, preview and manage the real campaign images, videos, audio and copy assets.",
       },
       { property: "og:title", content: "SnapBrief Creative Studio" },
       { property: "og:description", content: "Real generated campaign assets, stored privately." },
@@ -84,14 +85,17 @@ function StudioPage() {
     await queryClient.invalidateQueries({ queryKey: ["assets", id] });
     await queryClient.invalidateQueries({ queryKey: ["next-steps", id] });
   };
-  const fail = (label: string) => (error: Error) => toast.error(label, { description: error.message });
+  const fail = (label: string) => (error: Error) =>
+    toast.error(label, { description: error.message });
 
   const syncMutation = useMutation({
     mutationFn: () => sync({ data: { campaignId: id } }),
     onSuccess: async (result) => {
       await refresh();
       toast.success(
-        result.created ? `${result.created} planned asset(s) added` : "Nothing new in the asset plan",
+        result.created
+          ? `${result.created} planned asset(s) added`
+          : "Nothing new in the asset plan",
       );
     },
     onError: fail("Could not import the asset plan"),
@@ -100,7 +104,13 @@ function StudioPage() {
   const createMutation = useMutation({
     mutationFn: () =>
       createSlot({
-        data: { campaignId: id, name: newName.trim(), purpose: newPurpose.trim() || "hero", prompt: "", aspectRatio: "1:1" },
+        data: {
+          campaignId: id,
+          name: newName.trim(),
+          purpose: newPurpose.trim() || "hero",
+          prompt: "",
+          aspectRatio: "1:1",
+        },
       }),
     onSuccess: async () => {
       setNewName("");
@@ -112,7 +122,9 @@ function StudioPage() {
 
   const generateMutation = useMutation({
     mutationFn: (vars: { assetId: string; asVariation: boolean }) =>
-      generate({ data: { assetId: vars.assetId, asVariation: vars.asVariation, useProductImages: true } }),
+      generate({
+        data: { assetId: vars.assetId, asVariation: vars.asVariation, useProductImages: true },
+      }),
     onMutate: (vars) => setBusyId(vars.assetId),
     onSettled: () => setBusyId(null),
     onSuccess: async () => {
@@ -166,8 +178,16 @@ function StudioPage() {
             Every asset here is real: generated server-side and stored in your private bucket.
           </p>
         </div>
-        <Button variant="outline" onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending}>
-          {syncMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+        <Button
+          variant="outline"
+          onClick={() => syncMutation.mutate()}
+          disabled={syncMutation.isPending}
+        >
+          {syncMutation.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Plus className="size-4" />
+          )}
           Import planned assets
         </Button>
       </header>
@@ -176,13 +196,17 @@ function StudioPage() {
         <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
           <p className="text-sm font-semibold text-destructive">Image generation: NOT CONFIGURED</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Add {imageProvider?.requiredSecrets.join(" or ") ?? "LOVABLE_API_KEY"} in Project Settings → Secrets.
-            SnapBrief will never show a fabricated image.
+            Add {imageProvider?.requiredSecrets.join(" or ") ?? "LOVABLE_API_KEY"} in Project
+            Settings → Secrets. SnapBrief will never show a fabricated image.
           </p>
         </div>
       )}
 
-      <Tabs value={category} onValueChange={(value) => setCategory(value as Category)} className="mt-6">
+      <Tabs
+        value={category}
+        onValueChange={(value) => setCategory(value as Category)}
+        className="mt-6"
+      >
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
           {CATEGORIES.map((item) => (
             <TabsTrigger key={item} value={item}>
@@ -214,7 +238,11 @@ function StudioPage() {
             onClick={() => createMutation.mutate()}
             disabled={createMutation.isPending || newName.trim().length < 2}
           >
-            {createMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+            {createMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Plus className="size-4" />
+            )}
             Add slot
           </Button>
         </div>
@@ -223,7 +251,9 @@ function StudioPage() {
       {category === "Copy" || category === "Videos" || category === "Audio" ? (
         <div className="card-surface mt-4 p-8 text-center">
           <p className="text-sm font-semibold">
-            {category === "Copy" ? "Campaign copy lives in the workspace" : `${category}: not generated yet`}
+            {category === "Copy"
+              ? "Campaign copy lives in the workspace"
+              : `${category}: not generated yet`}
           </p>
           <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">
             {category === "Copy"
@@ -270,7 +300,9 @@ function StudioPage() {
                     <Loader2 className="size-6 animate-spin text-muted-foreground" />
                   ) : (
                     <span className="px-4 text-center text-xs text-muted-foreground">
-                      {asset.status === "failed" ? asset.error ?? "Generation failed" : "Not generated yet"}
+                      {asset.status === "failed"
+                        ? (asset.error ?? "Generation failed")
+                        : "Not generated yet"}
                     </span>
                   )}
                 </div>
@@ -287,7 +319,10 @@ function StudioPage() {
                     {asset.model ? ` · ${asset.model}` : ""}
                   </p>
                   {asset.is_selected && (
-                    <Badge variant="outline" className="w-fit border-success/40 bg-success/10 text-success">
+                    <Badge
+                      variant="outline"
+                      className="w-fit border-success/40 bg-success/10 text-success"
+                    >
                       <CheckCircle2 className="size-3" /> In campaign
                     </Badge>
                   )}
@@ -298,7 +333,9 @@ function StudioPage() {
                           size="sm"
                           variant="outline"
                           disabled={!imageConfigured || busy}
-                          onClick={() => generateMutation.mutate({ assetId: asset.id, asVariation: false })}
+                          onClick={() =>
+                            generateMutation.mutate({ assetId: asset.id, asVariation: false })
+                          }
                         >
                           {busy ? (
                             <Loader2 className="size-4 animate-spin" />
@@ -314,7 +351,9 @@ function StudioPage() {
                             size="sm"
                             variant="ghost"
                             disabled={!imageConfigured || busy}
-                            onClick={() => generateMutation.mutate({ assetId: asset.id, asVariation: true })}
+                            onClick={() =>
+                              generateMutation.mutate({ assetId: asset.id, asVariation: true })
+                            }
                           >
                             Variation
                           </Button>
@@ -323,7 +362,12 @@ function StudioPage() {
                     )}
                     {asset.url && asset.status === "ready" && (
                       <Button asChild size="sm" variant="ghost">
-                        <a href={asset.url} download={`${asset.name}.png`} target="_blank" rel="noreferrer">
+                        <a
+                          href={asset.url}
+                          download={`${asset.name}.png`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
                           <Download className="size-4" /> Download
                         </a>
                       </Button>

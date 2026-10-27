@@ -62,7 +62,7 @@ export function NextSteps({ campaignId, onGenerateAll, onSection, onReview, onAs
             <li key={step.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold">{step.title}</span>
-                <Badge variant="outline" className={TONE[step.priority] ?? TONE['low']}>
+                <Badge variant="outline" className={TONE[step.priority] ?? TONE["low"]}>
                   {step.priority}
                 </Badge>
               </div>
@@ -85,7 +85,11 @@ export function NextSteps({ campaignId, onGenerateAll, onSection, onReview, onAs
                     Generate campaign content
                   </Button>
                 ) : step.action === "section" ? (
-                  <Button size="sm" variant="outline" onClick={() => onSection(step.target as SectionType)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onSection(step.target as SectionType)}
+                  >
                     Go to that section
                   </Button>
                 ) : step.action === "review" ? (

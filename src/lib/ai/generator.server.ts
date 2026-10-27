@@ -79,7 +79,10 @@ export async function generateCampaign(
   return {
     isDemo: false,
     notice: `Generated with live AI (${provider.model}).`,
-    sections: [{ sectionType: "strategy" as SectionType, content: strategy, isDemo: false }, ...results],
+    sections: [
+      { sectionType: "strategy" as SectionType, content: strategy, isDemo: false },
+      ...results,
+    ],
   };
 }
 

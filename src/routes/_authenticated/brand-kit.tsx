@@ -57,7 +57,8 @@ function BrandKitPage() {
       await queryClient.invalidateQueries({ queryKey: ["brand-kit"] });
       toast.success("Brand Kit saved");
     },
-    onError: (error: Error) => toast.error("Could not save the Brand Kit", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not save the Brand Kit", { description: error.message }),
   });
 
   return (
@@ -78,7 +79,11 @@ function BrandKitPage() {
             <RotateCcw className="size-4" /> Reset
           </Button>
           <Button onClick={() => mutation.mutate()} disabled={!dirty || mutation.isPending}>
-            {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+            {mutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
             Save Brand Kit
           </Button>
         </div>
@@ -183,7 +188,9 @@ function BrandKitPage() {
                     <span
                       aria-hidden
                       className="size-3 rounded-full border border-border"
-                      style={{ background: /^#|^rgb|^oklch/i.test(color.trim()) ? color : "transparent" }}
+                      style={{
+                        background: /^#|^rgb|^oklch/i.test(color.trim()) ? color : "transparent",
+                      }}
                     />
                     {color}
                   </span>
@@ -204,7 +211,9 @@ function BrandKitPage() {
             />
           </div>
 
-          {dirty && <p className="mt-4 text-xs font-medium text-accent-foreground">Unsaved changes</p>}
+          {dirty && (
+            <p className="mt-4 text-xs font-medium text-accent-foreground">Unsaved changes</p>
+          )}
         </>
       )}
     </AppShell>

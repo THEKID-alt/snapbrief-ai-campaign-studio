@@ -61,7 +61,10 @@ export const Route = createFileRoute("/_authenticated/onboarding/$id")({
           "Let SnapBrief understand your product, ask only the questions it needs, and build an approved campaign brief.",
       },
       { property: "og:title", content: "SnapBrief smart onboarding" },
-      { property: "og:description", content: "Product intelligence, persona and campaign brief in one flow." },
+      {
+        property: "og:description",
+        content: "Product intelligence, persona and campaign brief in one flow.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -113,7 +116,7 @@ function OnboardingPage() {
     const product = (campaign.product ?? {}) as Record<string, unknown>;
     setBasics({
       name: campaign.name ?? "",
-      description: typeof product['description'] === "string" ? product['description'] : "",
+      description: typeof product["description"] === "string" ? product["description"] : "",
       productUrl: campaign.product_url ?? "",
     });
     const parsedIntel = productIntelligenceSchema.safeParse(campaign.intelligence);
@@ -136,7 +139,8 @@ function OnboardingPage() {
     return parsed.success ? parsed.data : null;
   })();
 
-  const fail = (label: string) => (error: Error) => toast.error(label, { description: error.message });
+  const fail = (label: string) => (error: Error) =>
+    toast.error(label, { description: error.message });
 
   const basicsMutation = useMutation({
     mutationFn: async () => {
@@ -188,7 +192,9 @@ function OnboardingPage() {
     onSuccess: async (result) => {
       await refresh();
       toast.success(
-        result.needsMoreInfo ? `${result.questions.length} question(s) to answer` : "No extra questions needed",
+        result.needsMoreInfo
+          ? `${result.questions.length} question(s) to answer`
+          : "No extra questions needed",
       );
     },
     onError: fail("Could not prepare questions"),
@@ -279,7 +285,8 @@ function OnboardingPage() {
         <div className="mx-auto max-w-xl py-16 text-center">
           <h1 className="text-xl font-semibold">Campaign unavailable</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {(campaignQuery.error as Error | undefined)?.message ?? "We couldn't load this campaign."}
+            {(campaignQuery.error as Error | undefined)?.message ??
+              "We couldn't load this campaign."}
           </p>
           <Button asChild className="mt-6" variant="outline">
             <Link to="/dashboard">Back to dashboard</Link>
@@ -289,8 +296,10 @@ function OnboardingPage() {
     );
   }
 
-  const setIntelField = <K extends keyof ProductIntelligence>(key: K, value: ProductIntelligence[K]) =>
-    setIntel((prev) => (prev ? { ...prev, [key]: value } : prev));
+  const setIntelField = <K extends keyof ProductIntelligence>(
+    key: K,
+    value: ProductIntelligence[K],
+  ) => setIntel((prev) => (prev ? { ...prev, [key]: value } : prev));
   const setBriefField = <K extends keyof CampaignBriefDoc>(key: K, value: CampaignBriefDoc[K]) =>
     setBrief((prev) => (prev ? { ...prev, [key]: value } : prev));
 
@@ -305,8 +314,8 @@ function OnboardingPage() {
       <header className="mt-4">
         <h1 className="text-3xl font-semibold tracking-tight">Smart product onboarding</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          SnapBrief studies your product, asks only what it genuinely needs, then writes the brief you approve
-          before any campaign production starts.
+          SnapBrief studies your product, asks only what it genuinely needs, then writes the brief
+          you approve before any campaign production starts.
         </p>
       </header>
 
@@ -346,8 +355,8 @@ function OnboardingPage() {
             <div className="space-y-2">
               <span className="text-sm font-medium">Add product images</span>
               <p className="text-xs text-muted-foreground">
-                {campaignQuery.data?.images.length ?? 0} image(s) already attached. New uploads are analysed on
-                the next intelligence run.
+                {campaignQuery.data?.images.length ?? 0} image(s) already attached. New uploads are
+                analysed on the next intelligence run.
               </p>
               {user?.id && <ImageUploader userId={user.id} value={images} onChange={setImages} />}
             </div>
@@ -372,7 +381,11 @@ function OnboardingPage() {
               onClick={() => intelMutation.mutate()}
               disabled={intelMutation.isPending}
             >
-              {intelMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
+              {intelMutation.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Brain className="size-4" />
+              )}
               {intel ? "Re-run" : "Understand my product"}
             </Button>
           }
@@ -444,13 +457,18 @@ function OnboardingPage() {
               </div>
               {intel.uncertainties.length > 0 && (
                 <div className="rounded-lg border border-accent/30 bg-accent/10 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide">SnapBrief is unsure about</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide">
+                    SnapBrief is unsure about
+                  </p>
                   <div className="mt-2">
                     <Bullets items={intel.uncertainties} />
                   </div>
                 </div>
               )}
-              <Button onClick={() => saveIntelMutation.mutate()} disabled={saveIntelMutation.isPending}>
+              <Button
+                onClick={() => saveIntelMutation.mutate()}
+                disabled={saveIntelMutation.isPending}
+              >
                 {saveIntelMutation.isPending ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
@@ -496,7 +514,9 @@ function OnboardingPage() {
                   <label htmlFor={`q-${question.id}`} className="block text-sm font-medium">
                     {question.question}
                   </label>
-                  {question.why && <p className="text-xs text-muted-foreground">Why: {question.why}</p>}
+                  {question.why && (
+                    <p className="text-xs text-muted-foreground">Why: {question.why}</p>
+                  )}
                   {question.options.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {question.options.map((option) => (
@@ -553,7 +573,10 @@ function OnboardingPage() {
             <Empty text="No persona yet. Generate one once your product is understood." />
           ) : (
             <div className="space-y-4">
-              <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent-foreground">
+              <Badge
+                variant="outline"
+                className="border-accent/40 bg-accent/10 text-accent-foreground"
+              >
                 AI hypothesis — not verified research
               </Badge>
               <div>
@@ -684,7 +707,11 @@ function OnboardingPage() {
                   {saveBriefMutation.isPending && <Loader2 className="size-4 animate-spin" />}
                   Save brief
                 </Button>
-                <Button size="lg" onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending}>
+                <Button
+                  size="lg"
+                  onClick={() => approveMutation.mutate()}
+                  disabled={approveMutation.isPending}
+                >
                   {approveMutation.isPending ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
@@ -722,7 +749,8 @@ function OnboardingPage() {
             <div className="space-y-4">
               {angles.why && (
                 <p className="rounded-lg bg-secondary p-3 text-sm">
-                  <span className="font-semibold">Recommended: {angles.recommended}.</span> {angles.why}
+                  <span className="font-semibold">Recommended: {angles.recommended}.</span>{" "}
+                  {angles.why}
                 </p>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
@@ -750,10 +778,14 @@ function OnboardingPage() {
                         <p className="mt-2 text-sm font-medium">“{angle.headlineExample}”</p>
                       )}
                       {angle.bestFor && (
-                        <p className="mt-2 text-xs text-muted-foreground">Best for: {angle.bestFor}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Best for: {angle.bestFor}
+                        </p>
                       )}
                       <div className="mt-3 flex items-center justify-between gap-2">
-                        <span className="text-xs text-muted-foreground">Strength {angle.strength}/100</span>
+                        <span className="text-xs text-muted-foreground">
+                          Strength {angle.strength}/100
+                        </span>
                         <Button
                           size="sm"
                           variant={selected ? "secondary" : "outline"}

@@ -110,8 +110,8 @@ export function AskSnapBrief({ campaignId }: { campaignId: string }) {
           <div className="py-6 text-center">
             <p className="text-sm font-medium">Tell SnapBrief what to change.</p>
             <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-              Plain language works. SnapBrief updates the creative direction and rewrites the sections
-              that are affected — and tells you exactly what it changed.
+              Plain language works. SnapBrief updates the creative direction and rewrites the
+              sections that are affected — and tells you exactly what it changed.
             </p>
           </div>
         ) : (
@@ -122,7 +122,10 @@ export function AskSnapBrief({ campaignId }: { campaignId: string }) {
               (message.actions as { failed?: boolean }).failed === true;
             const isUser = message.role === "user";
             return (
-              <div key={message.id} className={cn("flex", isUser ? "justify-end" : "justify-start")}>
+              <div
+                key={message.id}
+                className={cn("flex", isUser ? "justify-end" : "justify-start")}
+              >
                 <div
                   className={cn(
                     "max-w-[85%] rounded-xl px-3 py-2 text-sm",
@@ -186,8 +189,16 @@ export function AskSnapBrief({ campaignId }: { campaignId: string }) {
             }
           }}
         />
-        <Button onClick={submit} disabled={pending || input.trim().length < 2} aria-label="Send instruction">
-          {pending ? <Loader2 className="size-4 animate-spin" /> : <CornerDownLeft className="size-4" />}
+        <Button
+          onClick={submit}
+          disabled={pending || input.trim().length < 2}
+          aria-label="Send instruction"
+        >
+          {pending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <CornerDownLeft className="size-4" />
+          )}
         </Button>
       </div>
     </section>

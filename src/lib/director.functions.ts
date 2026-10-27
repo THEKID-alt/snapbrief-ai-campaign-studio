@@ -274,7 +274,10 @@ export const askSnapBrief = createServerFn({ method: "POST" })
 
       // Persist creative-bible / brief updates so later generation inherits them.
       const currentBible = (campaign.creative_bible ?? {}) as Record<string, unknown>;
-      const nextBible = creativeBibleSchema.parse({ ...currentBible, ...edit.creativeBibleUpdates });
+      const nextBible = creativeBibleSchema.parse({
+        ...currentBible,
+        ...edit.creativeBibleUpdates,
+      });
       const currentBrief = (campaign.brief ?? {}) as Record<string, unknown>;
       const nextBrief = { ...currentBrief, ...edit.briefUpdates };
 
@@ -296,7 +299,11 @@ export const askSnapBrief = createServerFn({ method: "POST" })
 
       const existing = new Map((sections ?? []).map((s) => [s.section_type, s.content]));
       const updatedCtx = toContext(
-        { ...campaign, creative_bible: nextBible as unknown as Json, brief: nextBrief as unknown as Json },
+        {
+          ...campaign,
+          creative_bible: nextBible as unknown as Json,
+          brief: nextBrief as unknown as Json,
+        },
         await loadBrandKit(supabase, userId),
       );
 
@@ -556,7 +563,8 @@ export const getNextSteps = createServerFn({ method: "GET" })
       steps.push({
         id: "demo",
         title: "Replace demo content",
-        detail: "Some sections are clearly labelled demo data. Regenerate them with the AI provider.",
+        detail:
+          "Some sections are clearly labelled demo data. Regenerate them with the AI provider.",
         priority: "high",
         action: "generate",
         target: "all",
@@ -566,7 +574,8 @@ export const getNextSteps = createServerFn({ method: "GET" })
       steps.push({
         id: "polish",
         title: "Polish with Ask SnapBrief",
-        detail: 'Try "make it more premium" or "write stronger hooks" to refine the whole campaign.',
+        detail:
+          'Try "make it more premium" or "write stronger hooks" to refine the whole campaign.',
         priority: "low",
         action: "ask",
         target: "ask",
@@ -626,8 +635,8 @@ export const saveProductBasics = createServerFn({ method: "POST" })
     if (!row) throw new Error("Campaign not found");
 
     const product = { ...((row.product ?? {}) as Record<string, unknown>) };
-    product['name'] = data.name;
-    product['description'] = data.description;
+    product["name"] = data.name;
+    product["description"] = data.description;
 
     const { error } = await context.supabase
       .from("campaigns")

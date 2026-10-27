@@ -90,7 +90,10 @@ function LabPage() {
   const select = useServerFn(selectVariation);
   const makeAsset = useServerFn(createAssetFromVariation);
 
-  const stateQuery = useQuery({ queryKey: ["lab", id], queryFn: () => fetchState({ data: { id } }) });
+  const stateQuery = useQuery({
+    queryKey: ["lab", id],
+    queryFn: () => fetchState({ data: { id } }),
+  });
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: () => fetchProfile({}) });
   const providerQuery = useQuery({ queryKey: ["providers"], queryFn: () => fetchProviders({}) });
 
@@ -128,11 +131,16 @@ function LabPage() {
       await invalidate();
       toast.success("Variations generated");
     },
-    onError: (error: Error) => toast.error("Could not generate variations", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not generate variations", { description: error.message }),
   });
 
   const reworkMutation = useMutation({
-    mutationFn: (args: { variationId: string; mode: "regenerate" | "improve"; instruction?: string }) =>
+    mutationFn: (args: {
+      variationId: string;
+      mode: "regenerate" | "improve";
+      instruction?: string;
+    }) =>
       rework({
         data: {
           id,
@@ -179,13 +187,15 @@ function LabPage() {
   });
 
   const assetMutation = useMutation({
-    mutationFn: (variationId: string) => makeAsset({ data: { id, variationId, aspectRatio: aspect } }),
+    mutationFn: (variationId: string) =>
+      makeAsset({ data: { id, variationId, aspectRatio: aspect } }),
     onSuccess: () => {
       toast.success("Image slot created in Creative Studio", {
         description: "Open Creative Studio to generate it.",
       });
     },
-    onError: (error: Error) => toast.error("Could not create the image", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not create the image", { description: error.message }),
   });
 
   const shell = (children: React.ReactNode) => (
@@ -225,17 +235,19 @@ function LabPage() {
       <header className="mt-6">
         <h1 className="text-3xl font-semibold tracking-tight">Creative Lab</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Explore genuinely different creative routes for {stateQuery.data?.name}. Every variation is saved to
-          your campaign and can be edited, improved or turned into a real image.
+          Explore genuinely different creative routes for {stateQuery.data?.name}. Every variation
+          is saved to your campaign and can be edited, improved or turned into a real image.
         </p>
       </header>
 
       {!textConfigured && (
         <div className="mt-6 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
-          <p className="font-semibold text-destructive">NOT CONFIGURED — AI text generation unavailable</p>
+          <p className="font-semibold text-destructive">
+            NOT CONFIGURED — AI text generation unavailable
+          </p>
           <p className="mt-1 text-muted-foreground">
-            Add {textProvider?.requiredSecrets?.join(" or ") ?? "LOVABLE_API_KEY"} in Project Settings →
-            Secrets. Nothing is invented while the provider is missing.
+            Add {textProvider?.requiredSecrets?.join(" or ") ?? "LOVABLE_API_KEY"} in Project
+            Settings → Secrets. Nothing is invented while the provider is missing.
           </p>
         </div>
       )}
@@ -283,7 +295,9 @@ function LabPage() {
                 setCount(Math.min(10, Math.max(1, Number(event.target.value) || 4)))
               }
             />
-            <p className="text-xs text-muted-foreground">Between 1 and 10. Four is the usual sweet spot.</p>
+            <p className="text-xs text-muted-foreground">
+              Between 1 and 10. Four is the usual sweet spot.
+            </p>
           </div>
           <div>
             <p className="text-sm font-medium">Image shape for new key visuals</p>
@@ -317,7 +331,10 @@ function LabPage() {
           placeholder="e.g. push one route much bolder than the others"
         />
 
-        <Button onClick={() => generateMutation.mutate()} disabled={!textConfigured || generateMutation.isPending}>
+        <Button
+          onClick={() => generateMutation.mutate()}
+          disabled={!textConfigured || generateMutation.isPending}
+        >
           {generateMutation.isPending ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
@@ -338,7 +355,8 @@ function LabPage() {
         <div className="card-surface mt-6 p-10 text-center">
           <h2 className="text-lg font-semibold">No variations yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pick the levers you want to vary, then generate. The Lab uses your brief, persona and creative bible.
+            Pick the levers you want to vary, then generate. The Lab uses your brief, persona and
+            creative bible.
           </p>
         </div>
       ) : (
@@ -358,7 +376,9 @@ function LabPage() {
                     <h2 className="text-lg font-semibold">{item.label || "Variation"}</h2>
                     <div className="mt-1 flex flex-wrap gap-2">
                       {isSelected && <Badge variant="secondary">Selected</Badge>}
-                      {recommended && <Badge variant="outline">AI hypothesis: strongest route</Badge>}
+                      {recommended && (
+                        <Badge variant="outline">AI hypothesis: strongest route</Badge>
+                      )}
                       {dirty && <Badge variant="outline">Unsaved changes</Badge>}
                     </div>
                   </div>
@@ -393,13 +413,7 @@ function LabPage() {
                       variant="ghost"
                       onClick={async () => {
                         const ok = await copyToClipboard(
-                          [
-                            draft.label,
-                            draft.hook,
-                            draft.headline,
-                            draft.primaryText,
-                            draft.cta,
-                          ]
+                          [draft.label, draft.hook, draft.headline, draft.primaryText, draft.cta]
                             .filter(Boolean)
                             .join("\n\n"),
                         );
@@ -421,7 +435,9 @@ function LabPage() {
                     id={`var-${item.id}-label`}
                     label="Label"
                     value={draft.label}
-                    onChange={(value) => setDrafts((prev) => ({ ...prev, [item.id]: { ...draft, label: value } }))}
+                    onChange={(value) =>
+                      setDrafts((prev) => ({ ...prev, [item.id]: { ...draft, label: value } }))
+                    }
                   />
                   {TEXT_KEYS.map(([key, label, rows]) => (
                     <TextAreaField
@@ -438,7 +454,11 @@ function LabPage() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-end gap-2">
-                  <Button size="sm" onClick={() => saveMutation.mutate(draft)} disabled={!dirty || saveMutation.isPending}>
+                  <Button
+                    size="sm"
+                    onClick={() => saveMutation.mutate(draft)}
+                    disabled={!dirty || saveMutation.isPending}
+                  >
                     {saveMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
                     ) : (
@@ -505,7 +525,13 @@ function LabPage() {
       )}
 
       <div className="mt-6">
-        <HookLab campaignId={id} variations={items} selectedVariationId={selectedId} hasPlan={Boolean(stateQuery.data?.plan)} textConfigured={textConfigured} />
+        <HookLab
+          campaignId={id}
+          variations={items}
+          selectedVariationId={selectedId}
+          hasPlan={Boolean(stateQuery.data?.plan)}
+          textConfigured={textConfigured}
+        />
       </div>
 
       <div className="mt-6">

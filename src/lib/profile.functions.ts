@@ -66,7 +66,9 @@ export const getBrandKit = createServerFn({ method: "GET" })
     const { brandKitSchema } = await import("./intelligence-schema");
     const { data, error } = await context.supabase
       .from("profiles")
-      .select("brand_kit, brand_name, brand_description, default_brand_tone, default_target_audience")
+      .select(
+        "brand_kit, brand_name, brand_description, default_brand_tone, default_target_audience",
+      )
       .eq("id", context.userId)
       .maybeSingle();
     if (error) throw new Error(error.message);

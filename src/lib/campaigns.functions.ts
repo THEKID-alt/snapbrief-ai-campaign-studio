@@ -21,7 +21,9 @@ const sectionTypeSchema = z.enum(SECTION_TYPES);
 export const listCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ search: z.string().max(160).optional(), status: z.string().optional() }).parse(input ?? {}),
+    z
+      .object({ search: z.string().max(160).optional(), status: z.string().optional() })
+      .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
     let query = context.supabase
@@ -52,19 +54,20 @@ export const getCampaign = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (!campaign) throw new Error("Campaign not found");
 
-    const [{ data: sections, error: sectionsError }, { data: images, error: imagesError }] = await Promise.all([
-      context.supabase
-        .from("campaign_sections")
-        .select("id, campaign_id, section_type, content, is_demo, updated_at")
-        .eq("campaign_id", data.id)
-        .eq("user_id", context.userId),
-      context.supabase
-        .from("campaign_images")
-        .select("id, storage_path, file_name, content_type, size_bytes")
-        .eq("campaign_id", data.id)
-        .eq("user_id", context.userId)
-        .order("created_at", { ascending: true }),
-    ]);
+    const [{ data: sections, error: sectionsError }, { data: images, error: imagesError }] =
+      await Promise.all([
+        context.supabase
+          .from("campaign_sections")
+          .select("id, campaign_id, section_type, content, is_demo, updated_at")
+          .eq("campaign_id", data.id)
+          .eq("user_id", context.userId),
+        context.supabase
+          .from("campaign_images")
+          .select("id, storage_path, file_name, content_type, size_bytes")
+          .eq("campaign_id", data.id)
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: true }),
+      ]);
 
     if (sectionsError) throw new Error(sectionsError.message);
     if (imagesError) throw new Error(imagesError.message);
@@ -216,8 +219,12 @@ export const attachCampaignImages = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!data.images.length) return { count: 0 };
-    const { data: campaign, error: campaignError } = await context.supabase.from("campaigns")
-      .select("id").eq("id", data.campaignId).eq("user_id", context.userId).maybeSingle();
+    const { data: campaign, error: campaignError } = await context.supabase
+      .from("campaigns")
+      .select("id")
+      .eq("id", data.campaignId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
     if (campaignError) throw new Error(campaignError.message);
     if (!campaign) throw new Error("Campaign not found");
     // Storage paths are always namespaced by user id; reject anything else.
@@ -225,8 +232,11 @@ export const attachCampaignImages = createServerFn({ method: "POST" })
     if (invalid) throw new Error("Invalid storage path");
 
     for (const image of data.images) {
-      const { data: blob, error } = await context.supabase.storage.from("product-images").download(image.storage_path);
-      if (error || !blob) throw new Error("An uploaded image is unavailable. Please upload it again.");
+      const { data: blob, error } = await context.supabase.storage
+        .from("product-images")
+        .download(image.storage_path);
+      if (error || !blob)
+        throw new Error("An uploaded image is unavailable. Please upload it again.");
       if (blob.size > 8 * 1024 * 1024) throw new Error("An image exceeds the 8 MB limit.");
     }
 
@@ -258,8 +268,12 @@ export const updateCampaignSection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const parsed = sectionSchemas[data.sectionType].safeParse(data.content);
     if (!parsed.success) throw new Error("This section has invalid content and was not saved.");
-    const { data: campaign, error: campaignError } = await context.supabase.from("campaigns")
-      .select("id").eq("id", data.campaignId).eq("user_id", context.userId).maybeSingle();
+    const { data: campaign, error: campaignError } = await context.supabase
+      .from("campaigns")
+      .select("id")
+      .eq("id", data.campaignId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
     if (campaignError) throw new Error(campaignError.message);
     if (!campaign) throw new Error("Campaign not found");
 
@@ -311,7 +325,11 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
       style: campaign.style as CampaignBrief["style"],
     };
 
-    const { error: startError } = await supabase.from("campaigns").update({ status: "generating" }).eq("id", data.id).eq("user_id", userId);
+    const { error: startError } = await supabase
+      .from("campaigns")
+      .update({ status: "generating" })
+      .eq("id", data.id)
+      .eq("user_id", userId);
     if (startError) throw new Error(startError.message);
 
     try {

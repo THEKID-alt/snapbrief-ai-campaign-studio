@@ -7,13 +7,7 @@
  */
 
 export type ProviderId =
-  | "gemini"
-  | "image"
-  | "veo"
-  | "runway"
-  | "elevenlabs"
-  | "research"
-  | "music";
+  "gemini" | "image" | "veo" | "runway" | "elevenlabs" | "research" | "music";
 
 export type ProviderStatus = {
   id: ProviderId;

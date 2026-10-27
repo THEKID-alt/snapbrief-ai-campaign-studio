@@ -80,7 +80,11 @@ export function assertGatewayOk(status: number, detail: string): void {
   throw new AiError("provider_error", `AI provider error (${status}). ${detail.slice(0, 300)}`);
 }
 
-async function postJson(url: string, headers: Record<string, string>, body: unknown): Promise<Response> {
+async function postJson(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+): Promise<Response> {
   try {
     return await fetch(url, {
       method: "POST",
@@ -170,7 +174,8 @@ function gatewayProvider(apiKey: string, model: string): TextProvider {
 
 export function resolveTextProvider(): TextProvider | null {
   const direct = env("GEMINI_API_KEY");
-  if (direct) return directProvider(direct, env("SNAPBRIEF_GEMINI_MODEL") ?? GEMINI_TEXT_MODEL_DIRECT);
+  if (direct)
+    return directProvider(direct, env("SNAPBRIEF_GEMINI_MODEL") ?? GEMINI_TEXT_MODEL_DIRECT);
   const gateway = env("LOVABLE_API_KEY");
   if (gateway) return gatewayProvider(gateway, env("SNAPBRIEF_AI_MODEL") ?? GEMINI_TEXT_MODEL);
   return null;

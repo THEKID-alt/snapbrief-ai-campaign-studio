@@ -51,7 +51,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
-            <NavLink to="/dashboard" icon={<LayoutDashboard className="size-4" />} label="Dashboard" />
+            <NavLink
+              to="/dashboard"
+              icon={<LayoutDashboard className="size-4" />}
+              label="Dashboard"
+            />
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
             <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/settings" icon={<Settings className="size-4" />} label="Settings" />
@@ -78,18 +82,26 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="truncate">
-                  <span className="block text-xs font-normal text-muted-foreground">Signed in as</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    Signed in as
+                  </span>
                   {email ?? "Account"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className="md:hidden">
-                  <Link to="/brand-kit"><Palette className="size-4" /> Brand Kit</Link>
+                  <Link to="/brand-kit">
+                    <Palette className="size-4" /> Brand Kit
+                  </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">
-                  <Link to="/providers"><Plug className="size-4" /> Providers</Link>
+                  <Link to="/providers">
+                    <Plug className="size-4" /> Providers
+                  </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="sm:hidden">
-                  <Link to="/campaigns/new"><Plus className="size-4" /> New campaign</Link>
+                  <Link to="/campaigns/new">
+                    <Plus className="size-4" /> New campaign
+                  </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/dashboard">

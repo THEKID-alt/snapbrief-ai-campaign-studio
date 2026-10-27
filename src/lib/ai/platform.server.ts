@@ -68,7 +68,9 @@ export async function adaptForPlatform(
       args.instruction ? `Owner instruction: ${args.instruction}` : "",
       "",
       contextBlock(ctx),
-      args.sections ? `\nExisting campaign copy to stay consistent with: ${JSON.stringify(args.sections).slice(0, 6000)}` : "",
+      args.sections
+        ? `\nExisting campaign copy to stay consistent with: ${JSON.stringify(args.sections).slice(0, 6000)}`
+        : "",
       "",
       `Return JSON with exactly this shape: ${ADAPTATION_SHAPE}`,
     ]

@@ -14,9 +14,7 @@ const sectionEnum = z.enum(["strategy", "ads", "social", "email", "video", "land
 export const listSectionVersions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z
-      .object({ campaignId: z.string().uuid(), sectionType: sectionEnum.optional() })
-      .parse(input),
+    z.object({ campaignId: z.string().uuid(), sectionType: sectionEnum.optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
     let query = context.supabase
@@ -73,14 +71,16 @@ export const improveSectionFn = createServerFn({ method: "POST" })
     }
 
     // Snapshot the version we are about to replace, so it stays recoverable.
-    const { error: versionError } = await context.supabase.from("campaign_section_versions").insert({
-      campaign_id: data.campaignId,
-      user_id: context.userId,
-      section_type: data.sectionType,
-      content: section.content as Json,
-      source: "make-it-better",
-      note: data.instruction ?? "Snapshot before AI improvement",
-    });
+    const { error: versionError } = await context.supabase
+      .from("campaign_section_versions")
+      .insert({
+        campaign_id: data.campaignId,
+        user_id: context.userId,
+        section_type: data.sectionType,
+        content: section.content as Json,
+        source: "make-it-better",
+        note: data.instruction ?? "Snapshot before AI improvement",
+      });
     if (versionError) throw new Error(versionError.message);
 
     const { error: updateError } = await context.supabase

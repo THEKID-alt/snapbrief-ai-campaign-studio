@@ -63,7 +63,14 @@ export function TextField({
   className?: string | undefined;
 }) {
   return (
-    <Field label={label} htmlFor={id} hint={hint} error={error} required={required} className={className}>
+    <Field
+      label={label}
+      htmlFor={id}
+      hint={hint}
+      error={error}
+      required={required}
+      className={className}
+    >
       <Input
         id={id}
         value={value}
@@ -99,7 +106,14 @@ export function TextAreaField({
   className?: string | undefined;
 }) {
   return (
-    <Field label={label} htmlFor={id} hint={hint} error={error} required={required} className={className}>
+    <Field
+      label={label}
+      htmlFor={id}
+      hint={hint}
+      error={error}
+      required={required}
+      className={className}
+    >
       <Textarea
         id={id}
         rows={rows}
@@ -130,7 +144,11 @@ export function OptionGrid({
       role="radiogroup"
       className={cn(
         "grid gap-3",
-        columns === 2 ? "sm:grid-cols-2" : columns === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2 lg:grid-cols-3",
+        columns === 2
+          ? "sm:grid-cols-2"
+          : columns === 4
+            ? "sm:grid-cols-2 lg:grid-cols-4"
+            : "sm:grid-cols-2 lg:grid-cols-3",
       )}
     >
       {options.map((option) => {
@@ -161,7 +179,9 @@ export function OptionGrid({
               </span>
             </span>
             {descriptions?.[option] && (
-              <span className="mt-1 block text-xs text-muted-foreground">{descriptions[option]}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {descriptions[option]}
+              </span>
             )}
           </button>
         );

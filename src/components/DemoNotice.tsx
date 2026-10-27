@@ -5,7 +5,10 @@ import { FlaskConical } from "lucide-react";
 /** Honest labelling for content produced without a live AI provider. */
 export function DemoBadge({ className }: { className?: string }) {
   return (
-    <Badge variant="outline" className={cn("border-accent/60 bg-accent/15 text-accent-foreground", className)}>
+    <Badge
+      variant="outline"
+      className={cn("border-accent/60 bg-accent/15 text-accent-foreground", className)}
+    >
       <FlaskConical className="size-3" />
       Demo data
     </Badge>

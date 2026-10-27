@@ -34,7 +34,17 @@ import { getProfile } from "@/lib/profile.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Compass, Copy, Download, Loader2, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Compass,
+  Copy,
+  Download,
+  Loader2,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Wand2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -76,15 +86,18 @@ function CampaignWorkspace() {
 
   const detail = campaignQuery.data;
   const sections = detail?.sections ?? [];
-  const sectionByType = new Map(sections.map((section) => [section.section_type as SectionType, section]));
+  const sectionByType = new Map(
+    sections.map((section) => [section.section_type as SectionType, section]),
+  );
   const activeSection = sectionByType.get(active);
   const activeContent = drafts[active] ?? activeSection?.content;
   const isDirty = drafts[active] !== undefined;
 
   const saveMutation = useMutation({
-    mutationFn: (args: { sectionType: SectionType; content: unknown }) => saveSection({ data: { campaignId: id, ...args } }),
+    mutationFn: (args: { sectionType: SectionType; content: unknown }) =>
+      saveSection({ data: { campaignId: id, ...args } }),
     onSuccess: async (_result, args) => {
-      setDrafts(prev => ({ ...prev, [args.sectionType]: undefined }));
+      setDrafts((prev) => ({ ...prev, [args.sectionType]: undefined }));
       await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
       toast.success(`${SECTION_LABELS[args.sectionType]} saved`);
     },
@@ -94,7 +107,7 @@ function CampaignWorkspace() {
   const regenerateMutation = useMutation({
     mutationFn: (sectionType: SectionType) => regenerate({ data: { id, sectionType } }),
     onSuccess: async (_result, sectionType) => {
-      setDrafts(prev => ({ ...prev, [sectionType]: undefined }));
+      setDrafts((prev) => ({ ...prev, [sectionType]: undefined }));
       await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
       toast.success(`${SECTION_LABELS[sectionType]} regenerated`);
     },
@@ -130,7 +143,8 @@ function CampaignWorkspace() {
         <div className="mx-auto w-full max-w-xl px-4 py-20 text-center sm:px-6">
           <h1 className="text-xl font-semibold">Campaign unavailable</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {(campaignQuery.error as Error | undefined)?.message ?? "We couldn't load this campaign."}
+            {(campaignQuery.error as Error | undefined)?.message ??
+              "We couldn't load this campaign."}
           </p>
           <Button asChild className="mt-6" variant="outline">
             <Link to="/dashboard">Back to dashboard</Link>
@@ -146,11 +160,14 @@ function CampaignWorkspace() {
   const exportAll = () => {
     downloadTextFile(
       `${slugify(campaign.name)}-campaign.md`,
-      campaignToMarkdown(campaign, sections.map((s) => ({
-        section_type: s.section_type as SectionType,
-        content: s.content,
-        is_demo: s.is_demo,
-      }))),
+      campaignToMarkdown(
+        campaign,
+        sections.map((s) => ({
+          section_type: s.section_type as SectionType,
+          content: s.content,
+          is_demo: s.is_demo,
+        })),
+      ),
     );
     toast.success("Campaign exported");
   };
@@ -170,7 +187,6 @@ function CampaignWorkspace() {
           </Link>
         </Button>
         <CampaignNav id={id} current="workspace" />
-
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -193,7 +209,21 @@ function CampaignWorkspace() {
             <Button variant="outline" onClick={exportAll} disabled={sections.length === 0}>
               <Download className="size-4" /> Export campaign
             </Button>
-            <Button onClick={() => { if (Object.values(drafts).some(value => value !== undefined) && !window.confirm("Regenerate all and discard unsaved edits?")) return; generateAllMutation.mutate(); }} disabled={generateAllMutation.isPending || saveMutation.isPending || regenerateMutation.isPending}>
+            <Button
+              onClick={() => {
+                if (
+                  Object.values(drafts).some((value) => value !== undefined) &&
+                  !window.confirm("Regenerate all and discard unsaved edits?")
+                )
+                  return;
+                generateAllMutation.mutate();
+              }}
+              disabled={
+                generateAllMutation.isPending ||
+                saveMutation.isPending ||
+                regenerateMutation.isPending
+              }
+            >
               {generateAllMutation.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
@@ -210,12 +240,18 @@ function CampaignWorkspace() {
           <div className="card-surface mt-8 p-10 text-center">
             <h2 className="text-lg font-semibold">Nothing generated yet</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Run a generation to create strategy, ads, social posts, email, video script and landing copy.
+              Run a generation to create strategy, ads, social posts, email, video script and
+              landing copy.
             </p>
           </div>
         ) : (
           <>
-            <Tabs id="campaign-sections" value={active} onValueChange={(value) => setActive(value as SectionType)} className="mt-8">
+            <Tabs
+              id="campaign-sections"
+              value={active}
+              onValueChange={(value) => setActive(value as SectionType)}
+              className="mt-8"
+            >
               <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
                 {SECTION_TYPES.map((type) => (
                   <TabsTrigger key={type} value={type} disabled={!sectionByType.has(type)}>
@@ -226,8 +262,21 @@ function CampaignWorkspace() {
             </Tabs>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => saveMutation.mutate({ sectionType: active, content: activeContent })} disabled={!isDirty || saveMutation.isPending || generateAllMutation.isPending || regenerateMutation.isPending}>
-                {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              <Button
+                size="sm"
+                onClick={() => saveMutation.mutate({ sectionType: active, content: activeContent })}
+                disabled={
+                  !isDirty ||
+                  saveMutation.isPending ||
+                  generateAllMutation.isPending ||
+                  regenerateMutation.isPending
+                }
+              >
+                {saveMutation.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Save className="size-4" />
+                )}
                 Save changes
               </Button>
               <Button
@@ -241,8 +290,19 @@ function CampaignWorkspace() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => { if (isDirty && !window.confirm("Regenerate this section and discard unsaved edits?")) return; regenerateMutation.mutate(active); }}
-                disabled={regenerateMutation.isPending || generateAllMutation.isPending || saveMutation.isPending}
+                onClick={() => {
+                  if (
+                    isDirty &&
+                    !window.confirm("Regenerate this section and discard unsaved edits?")
+                  )
+                    return;
+                  regenerateMutation.mutate(active);
+                }}
+                disabled={
+                  regenerateMutation.isPending ||
+                  generateAllMutation.isPending ||
+                  saveMutation.isPending
+                }
               >
                 {regenerateMutation.isPending ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -267,7 +327,9 @@ function CampaignWorkspace() {
               >
                 <Download className="size-4" /> Download
               </Button>
-              {isDirty && <span className="text-xs font-medium text-accent-foreground">Unsaved changes</span>}
+              {isDirty && (
+                <span className="text-xs font-medium text-accent-foreground">Unsaved changes</span>
+              )}
             </div>
 
             {activeSection && (
@@ -326,7 +388,9 @@ function CampaignWorkspace() {
         <div className="mt-6">
           <CreativeBibleEditor
             campaignId={id}
-            creativeBible={(campaign as unknown as { creative_bible?: unknown }).creative_bible ?? null}
+            creativeBible={
+              (campaign as unknown as { creative_bible?: unknown }).creative_bible ?? null
+            }
           />
         </div>
       </div>

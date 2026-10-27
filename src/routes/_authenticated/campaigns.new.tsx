@@ -31,10 +31,14 @@ export const Route = createFileRoute("/_authenticated/campaigns/new")({
       { title: "New campaign — SnapBrief" },
       {
         name: "description",
-        content: "Describe your product and SnapBrief generates a complete multi-channel marketing campaign.",
+        content:
+          "Describe your product and SnapBrief generates a complete multi-channel marketing campaign.",
       },
       { property: "og:title", content: "New SnapBrief campaign" },
-      { property: "og:description", content: "Generate a full marketing campaign from one product brief." },
+      {
+        property: "og:description",
+        content: "Generate a full marketing campaign from one product brief.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -87,14 +91,15 @@ function NewCampaign() {
   const validateStep = () => {
     const next: Record<string, string> = {};
     if (step === 0) {
-      if (brief.product.name.trim().length < 2) next['productName'] = "Product name is required";
+      if (brief.product.name.trim().length < 2) next["productName"] = "Product name is required";
       if (brief.product.description.trim().length < 20)
-        next['description'] = "Add at least a sentence or two (20+ characters)";
-      if (brief.product.benefits.trim().length < 3) next['benefits'] = "List the main benefits";
-      if (brief.product.targetAudience.trim().length < 3) next['targetAudience'] = "Describe who this is for";
+        next["description"] = "Add at least a sentence or two (20+ characters)";
+      if (brief.product.benefits.trim().length < 3) next["benefits"] = "List the main benefits";
+      if (brief.product.targetAudience.trim().length < 3)
+        next["targetAudience"] = "Describe who this is for";
     }
-    if (step === 1 && !brief.objective.primary) next['objective'] = "Pick an objective";
-    if (step === 3 && !brief.style.preset) next['style'] = "Pick a style";
+    if (step === 1 && !brief.objective.primary) next["objective"] = "Pick an objective";
+    if (step === 3 && !brief.style.preset) next["style"] = "Pick a style";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -131,7 +136,9 @@ function NewCampaign() {
       });
       await navigate({ to: "/campaigns/$id", params: { id } });
     } catch (error) {
-      toast.error("Campaign could not finish", { description: `${(error as Error).message} Any saved draft is available from your dashboard; retrying here will not create another campaign.` });
+      toast.error("Campaign could not finish", {
+        description: `${(error as Error).message} Any saved draft is available from your dashboard; retrying here will not create another campaign.`,
+      });
     } finally {
       setBusy(false);
     }
@@ -172,7 +179,7 @@ function NewCampaign() {
                 required
                 value={brief.product.name}
                 onChange={setProduct("name")}
-                error={errors['productName']}
+                error={errors["productName"]}
                 placeholder="Aurora Sleep Tea"
               />
               <TextAreaField
@@ -182,12 +189,22 @@ function NewCampaign() {
                 rows={5}
                 value={brief.product.description}
                 onChange={setProduct("description")}
-                error={errors['description']}
+                error={errors["description"]}
                 hint="The more specific you are, the better the campaign."
               />
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField label="Category" id="category" value={brief.product.category} onChange={setProduct("category")} />
-                <TextField label="Price" id="price" value={brief.product.price} onChange={setProduct("price")} />
+                <TextField
+                  label="Category"
+                  id="category"
+                  value={brief.product.category}
+                  onChange={setProduct("category")}
+                />
+                <TextField
+                  label="Price"
+                  id="price"
+                  value={brief.product.price}
+                  onChange={setProduct("price")}
+                />
               </div>
               <TextAreaField
                 label="Main benefits"
@@ -196,16 +213,22 @@ function NewCampaign() {
                 rows={3}
                 value={brief.product.benefits}
                 onChange={setProduct("benefits")}
-                error={errors['benefits']}
+                error={errors["benefits"]}
               />
-              <TextAreaField label="Key features" id="features" rows={3} value={brief.product.features} onChange={setProduct("features")} />
+              <TextAreaField
+                label="Key features"
+                id="features"
+                rows={3}
+                value={brief.product.features}
+                onChange={setProduct("features")}
+              />
               <TextField
                 label="Who is it for?"
                 id="target-audience"
                 required
                 value={brief.product.targetAudience}
                 onChange={setProduct("targetAudience")}
-                error={errors['targetAudience']}
+                error={errors["targetAudience"]}
               />
               <div className="space-y-2">
                 <span className="text-sm font-medium">Product images (optional)</span>
@@ -218,15 +241,28 @@ function NewCampaign() {
             <>
               <div className="space-y-2">
                 <span className="text-sm font-medium">Campaign objective *</span>
-                <OptionGrid options={OBJECTIVES} value={brief.objective.primary} onChange={(value) => setBrief((prev) => ({ ...prev, objective: { ...prev.objective, primary: value } }))} />
-                {errors['objective'] && <p className="text-xs font-medium text-destructive">{errors['objective']}</p>}
+                <OptionGrid
+                  options={OBJECTIVES}
+                  value={brief.objective.primary}
+                  onChange={(value) =>
+                    setBrief((prev) => ({
+                      ...prev,
+                      objective: { ...prev.objective, primary: value },
+                    }))
+                  }
+                />
+                {errors["objective"] && (
+                  <p className="text-xs font-medium text-destructive">{errors["objective"]}</p>
+                )}
               </div>
               <TextAreaField
                 label="Anything else about the goal?"
                 id="objective-custom"
                 rows={3}
                 value={brief.objective.custom}
-                onChange={(value) => setBrief((prev) => ({ ...prev, objective: { ...prev.objective, custom: value } }))}
+                onChange={(value) =>
+                  setBrief((prev) => ({ ...prev, objective: { ...prev.objective, custom: value } }))
+                }
               />
             </>
           )}
@@ -234,12 +270,41 @@ function NewCampaign() {
           {step === 2 && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField label="Age range" id="age" value={brief.audience.ageRange} onChange={setAudience("ageRange")} placeholder="25-45" />
-                <TextField label="Location" id="location" value={brief.audience.location} onChange={setAudience("location")} />
+                <TextField
+                  label="Age range"
+                  id="age"
+                  value={brief.audience.ageRange}
+                  onChange={setAudience("ageRange")}
+                  placeholder="25-45"
+                />
+                <TextField
+                  label="Location"
+                  id="location"
+                  value={brief.audience.location}
+                  onChange={setAudience("location")}
+                />
               </div>
-              <TextAreaField label="Interests" id="interests" rows={3} value={brief.audience.interests} onChange={setAudience("interests")} />
-              <TextAreaField label="Pain points" id="pain" rows={3} value={brief.audience.painPoints} onChange={setAudience("painPoints")} />
-              <TextAreaField label="Desired outcome" id="outcome" rows={3} value={brief.audience.desiredOutcome} onChange={setAudience("desiredOutcome")} />
+              <TextAreaField
+                label="Interests"
+                id="interests"
+                rows={3}
+                value={brief.audience.interests}
+                onChange={setAudience("interests")}
+              />
+              <TextAreaField
+                label="Pain points"
+                id="pain"
+                rows={3}
+                value={brief.audience.painPoints}
+                onChange={setAudience("painPoints")}
+              />
+              <TextAreaField
+                label="Desired outcome"
+                id="outcome"
+                rows={3}
+                value={brief.audience.desiredOutcome}
+                onChange={setAudience("desiredOutcome")}
+              />
             </>
           )}
 
@@ -247,15 +312,43 @@ function NewCampaign() {
             <>
               <div className="space-y-2">
                 <span className="text-sm font-medium">Visual and copy style *</span>
-                <OptionGrid options={STYLES} value={brief.style.preset} onChange={(value) => setBrief((prev) => ({ ...prev, style: { ...prev.style, preset: value } }))} columns={4} />
-                {errors['style'] && <p className="text-xs font-medium text-destructive">{errors['style']}</p>}
+                <OptionGrid
+                  options={STYLES}
+                  value={brief.style.preset}
+                  onChange={(value) =>
+                    setBrief((prev) => ({ ...prev, style: { ...prev.style, preset: value } }))
+                  }
+                  columns={4}
+                />
+                {errors["style"] && (
+                  <p className="text-xs font-medium text-destructive">{errors["style"]}</p>
+                )}
               </div>
               <div className="space-y-2">
                 <span className="text-sm font-medium">Brand tone</span>
-                <OptionGrid options={BRAND_TONES} value={brief.product.brandTone} onChange={setProduct("brandTone")} columns={4} />
+                <OptionGrid
+                  options={BRAND_TONES}
+                  value={brief.product.brandTone}
+                  onChange={setProduct("brandTone")}
+                  columns={4}
+                />
               </div>
-              <TextField label="Preferred call to action" id="cta" value={brief.product.cta} onChange={setProduct("cta")} placeholder="Shop now" />
-              <TextAreaField label="Style notes" id="style-custom" rows={3} value={brief.style.custom} onChange={(value) => setBrief((prev) => ({ ...prev, style: { ...prev.style, custom: value } }))} />
+              <TextField
+                label="Preferred call to action"
+                id="cta"
+                value={brief.product.cta}
+                onChange={setProduct("cta")}
+                placeholder="Shop now"
+              />
+              <TextAreaField
+                label="Style notes"
+                id="style-custom"
+                rows={3}
+                value={brief.style.custom}
+                onChange={(value) =>
+                  setBrief((prev) => ({ ...prev, style: { ...prev.style, custom: value } }))
+                }
+              />
             </>
           )}
 

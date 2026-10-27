@@ -5,14 +5,7 @@ import { z } from "zod";
  * Everything the AI returns is validated against these before persisting.
  */
 
-export const SECTION_TYPES = [
-  "strategy",
-  "ads",
-  "social",
-  "email",
-  "video",
-  "landing",
-] as const;
+export const SECTION_TYPES = ["strategy", "ads", "social", "email", "video", "landing"] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
 export const SECTION_LABELS: Record<SectionType, string> = {

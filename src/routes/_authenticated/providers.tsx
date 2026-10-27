@@ -64,14 +64,19 @@ function ProvidersPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold">{provider.label}</h2>
-                  <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{provider.capability}</p>
+                  <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                    {provider.capability}
+                  </p>
                 </div>
                 {provider.configured ? (
                   <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
                     <CheckCircle2 className="size-3" /> Connected
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="border-destructive/30 bg-destructive/5 text-destructive">
+                  <Badge
+                    variant="outline"
+                    className="border-destructive/30 bg-destructive/5 text-destructive"
+                  >
                     <XCircle className="size-3" /> NOT CONFIGURED
                   </Badge>
                 )}
@@ -79,7 +84,9 @@ function ProvidersPage() {
 
               <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
                 <div>
-                  <dt className="font-semibold uppercase tracking-wide text-muted-foreground">Model</dt>
+                  <dt className="font-semibold uppercase tracking-wide text-muted-foreground">
+                    Model
+                  </dt>
                   <dd className="mt-1 font-mono">{provider.model ?? "—"}</dd>
                 </div>
                 <div>
@@ -95,7 +102,9 @@ function ProvidersPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-semibold uppercase tracking-wide text-muted-foreground">In use</dt>
+                  <dt className="font-semibold uppercase tracking-wide text-muted-foreground">
+                    In use
+                  </dt>
                   <dd className="mt-1 font-mono">{provider.activeSecret ?? "none"}</dd>
                 </div>
               </dl>
