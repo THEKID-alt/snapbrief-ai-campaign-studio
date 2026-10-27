@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app/AppShell";
+import { CampaignNav } from "@/components/campaign/CampaignNav";
 import { TextField } from "@/components/campaign/fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -156,6 +157,7 @@ function StudioPage() {
           <ArrowLeft className="size-4" /> Campaign workspace
         </Link>
       </Button>
+      <CampaignNav id={id} current="studio" />
 
       <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div>
