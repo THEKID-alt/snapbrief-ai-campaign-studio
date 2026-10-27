@@ -44,7 +44,12 @@ export function CampaignReview({ campaignId, review, onSection, onAsk }: Props) 
         <h2 id="campaign-review-heading" className="flex items-center gap-2 text-sm font-semibold">
           <ClipboardCheck className="size-4 text-primary" /> Campaign review
         </h2>
-        <Button size="sm" variant="outline" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => mutation.mutate()}
+          disabled={mutation.isPending}
+        >
           {mutation.isPending ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
@@ -65,15 +70,17 @@ export function CampaignReview({ campaignId, review, onSection, onAsk }: Props) 
         </div>
       ) : !review ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          SnapBrief hasn't reviewed this campaign yet. The review reads your real brief, sections and
-          assets — it never estimates performance or invents analytics.
+          SnapBrief hasn't reviewed this campaign yet. The review reads your real brief, sections
+          and assets — it never estimates performance or invents analytics.
         </p>
       ) : (
         <div className="mt-4 space-y-5">
           <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-4">
             <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl bg-secondary">
               <span className="text-xl font-semibold">{Math.round(review.score)}</span>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">/ 100</span>
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                / 100
+              </span>
             </div>
             <p className="text-sm text-muted-foreground">{review.summary}</p>
           </div>
@@ -98,14 +105,22 @@ export function CampaignReview({ campaignId, review, onSection, onAsk }: Props) 
                 {review.recommendations.map((rec) => {
                   const section = SECTION_TYPES.find((type) => type === rec.target);
                   return (
-                    <li key={`${rec.title}-${rec.target}`} className="rounded-xl border border-border bg-card p-4">
+                    <li
+                      key={`${rec.title}-${rec.target}`}
+                      className="rounded-xl border border-border bg-card p-4"
+                    >
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold">{rec.title}</span>
-                        <Badge variant="outline" className={PRIORITY_TONE[rec.priority] ?? PRIORITY_TONE['low']}>
+                        <Badge
+                          variant="outline"
+                          className={PRIORITY_TONE[rec.priority] ?? PRIORITY_TONE["low"]}
+                        >
                           {rec.priority}
                         </Badge>
                       </div>
-                      {rec.detail && <p className="mt-1 text-xs text-muted-foreground">{rec.detail}</p>}
+                      {rec.detail && (
+                        <p className="mt-1 text-xs text-muted-foreground">{rec.detail}</p>
+                      )}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {section && (
                           <Button size="sm" variant="outline" onClick={() => onSection(section)}>

@@ -11,7 +11,14 @@ import { BookmarkPlus, Copy, Loader2, Sparkles, Trash2, Zap } from "lucide-react
 import { useState } from "react";
 import { toast } from "sonner";
 
-const CHANNELS = ["short-form video", "instagram", "tiktok", "facebook", "linkedin", "email"] as const;
+const CHANNELS = [
+  "short-form video",
+  "instagram",
+  "tiktok",
+  "facebook",
+  "linkedin",
+  "email",
+] as const;
 
 /** Hook Lab: generate, save, and apply hooks to a variation or the production plan. */
 export function HookLab({
@@ -35,7 +42,10 @@ export function HookLab({
   const remove = useServerFn(deleteSavedHook);
   const apply = useServerFn(applyHook);
 
-  const labQuery = useQuery({ queryKey: ["lab", campaignId], queryFn: () => fetchLab({ data: { id: campaignId } }) });
+  const labQuery = useQuery({
+    queryKey: ["lab", campaignId],
+    queryFn: () => fetchLab({ data: { id: campaignId } }),
+  });
   const platformQuery = useQuery({
     queryKey: ["platform-state", campaignId],
     queryFn: () => fetchPlatform({ data: { id: campaignId } }),
@@ -55,17 +65,21 @@ export function HookLab({
       await invalidate();
       toast.success("Hooks generated");
     },
-    onError: (error: Error) => toast.error("Could not generate hooks", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not generate hooks", { description: error.message }),
   });
 
   const saveMutation = useMutation({
     mutationFn: (args: { hook: string; why: string; style: string }) =>
-      save({ data: { id: campaignId, hook: args.hook, why: args.why, style: args.style, channel } }),
+      save({
+        data: { id: campaignId, hook: args.hook, why: args.why, style: args.style, channel },
+      }),
     onSuccess: async () => {
       await invalidate();
       toast.success("Hook saved");
     },
-    onError: (error: Error) => toast.error("Could not save the hook", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not save the hook", { description: error.message }),
   });
 
   const deleteMutation = useMutation({
@@ -84,14 +98,21 @@ export function HookLab({
           id: campaignId,
           hook: args.hook,
           target: args.target,
-          ...(args.target === "variation" && selectedVariationId ? { variationId: selectedVariationId } : {}),
+          ...(args.target === "variation" && selectedVariationId
+            ? { variationId: selectedVariationId }
+            : {}),
         },
       }),
     onSuccess: async (_data, args) => {
       await invalidate();
-      toast.success(args.target === "plan" ? "Hook applied to the production plan" : "Hook applied to the selected variation");
+      toast.success(
+        args.target === "plan"
+          ? "Hook applied to the production plan"
+          : "Hook applied to the selected variation",
+      );
     },
-    onError: (error: Error) => toast.error("Could not apply the hook", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not apply the hook", { description: error.message }),
   });
 
   const hooks = labQuery.data?.hooks?.items ?? [];
@@ -106,7 +127,8 @@ export function HookLab({
         disabled={!selected || applyMutation.isPending}
         onClick={() => applyMutation.mutate({ hook, target: "variation" })}
       >
-        <Zap className="size-4" /> Apply to {selected ? selected.label || "selected variation" : "variation"}
+        <Zap className="size-4" /> Apply to{" "}
+        {selected ? selected.label || "selected variation" : "variation"}
       </Button>
       <Button
         size="sm"
@@ -125,8 +147,8 @@ export function HookLab({
         <div>
           <h2 className="text-lg font-semibold">Hook Lab</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Generate opening lines for a specific channel, save the ones you like, and push them into a variation
-            or your production plan.
+            Generate opening lines for a specific channel, save the ones you like, and push them
+            into a variation or your production plan.
           </p>
         </div>
       </div>
@@ -162,11 +184,20 @@ export function HookLab({
             min={3}
             max={10}
             value={count}
-            onChange={(event) => setCount(Math.min(10, Math.max(3, Number(event.target.value) || 6)))}
+            onChange={(event) =>
+              setCount(Math.min(10, Math.max(3, Number(event.target.value) || 6)))
+            }
           />
         </div>
-        <Button onClick={() => runMutation.mutate()} disabled={!textConfigured || runMutation.isPending}>
-          {runMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+        <Button
+          onClick={() => runMutation.mutate()}
+          disabled={!textConfigured || runMutation.isPending}
+        >
+          {runMutation.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Sparkles className="size-4" />
+          )}
           Generate hooks
         </Button>
       </div>
@@ -207,7 +238,9 @@ export function HookLab({
                   size="sm"
                   variant="outline"
                   disabled={saveMutation.isPending}
-                  onClick={() => saveMutation.mutate({ hook: item.hook, why: item.why, style: item.style })}
+                  onClick={() =>
+                    saveMutation.mutate({ hook: item.hook, why: item.why, style: item.style })
+                  }
                 >
                   <BookmarkPlus className="size-4" /> Save
                 </Button>

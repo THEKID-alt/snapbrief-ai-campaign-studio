@@ -2,15 +2,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Mail,
-  Megaphone,
-  PenLine,
-  Sparkles,
-  Target,
-  Video,
-} from "lucide-react";
+import { ArrowRight, Mail, Megaphone, PenLine, Sparkles, Target, Video } from "lucide-react";
 import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/")({
@@ -67,9 +59,21 @@ const sections = [
 ];
 
 const steps = [
-  { n: "01", title: "Describe the product", body: "Name, what it does, price and any images you have." },
-  { n: "02", title: "Pick objective & audience", body: "Awareness, launch, sales — plus who you're talking to." },
-  { n: "03", title: "Generate & refine", body: "Edit any section, regenerate what you don't love, export as Markdown." },
+  {
+    n: "01",
+    title: "Describe the product",
+    body: "Name, what it does, price and any images you have.",
+  },
+  {
+    n: "02",
+    title: "Pick objective & audience",
+    body: "Awareness, launch, sales — plus who you're talking to.",
+  },
+  {
+    n: "03",
+    title: "Generate & refine",
+    body: "Edit any section, regenerate what you don't love, export as Markdown.",
+  },
 ];
 
 function Landing() {
@@ -111,8 +115,8 @@ function Landing() {
             </h1>
             <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
               SnapBrief turns a short brief into strategy, ad copy, social posts, emails, video
-              briefs and landing page copy — all editable, all exportable. Made for small
-              businesses and creators without a marketing team.
+              briefs and landing page copy — all editable, all exportable. Made for small businesses
+              and creators without a marketing team.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Button asChild size="lg">
@@ -194,15 +198,7 @@ function Landing() {
   );
 }
 
-function Card({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
+function Card({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <div className="card-surface hover-lift p-6">
       <span className="inline-flex size-10 items-center justify-center rounded-xl bg-secondary text-primary">

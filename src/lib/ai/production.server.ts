@@ -54,23 +54,31 @@ export async function buildProductionPlan(
   ctx: DirectorContext,
   args: { durationSeconds: number; aspectRatio: string; instruction?: string },
 ): Promise<{ plan: ProductionPlan; model: string }> {
-  const { value, model } = await json(productionPlanSchema.omit({ durationSeconds: true, aspectRatio: true, updatedAt: true, model: true }), {
-    label: "the production plan",
-    temperature: 0.75,
-    prompt: [
-      `Act as the director of a ${args.durationSeconds}-second ${args.aspectRatio} commercial for this product.`,
-      "Produce a complete, shootable production plan a real production team could execute.",
-      `The storyboard and shot list durations must add up to about ${args.durationSeconds} seconds. Use 3-6 storyboard frames for short durations and up to 8 for 30 seconds.`,
-      "Describe only the real product; never invent claims, awards or statistics.",
-      args.instruction ? `Owner direction: ${args.instruction}` : "",
-      "",
-      contextBlock(ctx),
-      "",
-      `Return JSON with exactly this shape: ${PLAN_SHAPE}`,
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  });
+  const { value, model } = await json(
+    productionPlanSchema.omit({
+      durationSeconds: true,
+      aspectRatio: true,
+      updatedAt: true,
+      model: true,
+    }),
+    {
+      label: "the production plan",
+      temperature: 0.75,
+      prompt: [
+        `Act as the director of a ${args.durationSeconds}-second ${args.aspectRatio} commercial for this product.`,
+        "Produce a complete, shootable production plan a real production team could execute.",
+        `The storyboard and shot list durations must add up to about ${args.durationSeconds} seconds. Use 3-6 storyboard frames for short durations and up to 8 for 30 seconds.`,
+        "Describe only the real product; never invent claims, awards or statistics.",
+        args.instruction ? `Owner direction: ${args.instruction}` : "",
+        "",
+        contextBlock(ctx),
+        "",
+        `Return JSON with exactly this shape: ${PLAN_SHAPE}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+  );
 
   return {
     plan: productionPlanSchema.parse({
@@ -140,7 +148,11 @@ export async function regeneratePlanPart(
 
   if (part === "sound") {
     const { value } = await json(
-      productionPlanSchema.pick({ voiceoverDirection: true, musicDirection: true, soundDesign: true }),
+      productionPlanSchema.pick({
+        voiceoverDirection: true,
+        musicDirection: true,
+        soundDesign: true,
+      }),
       {
         label: "the sound direction",
         temperature: 0.75,
@@ -240,6 +252,7 @@ export async function improveText(
     ].join("\n"),
   });
   const text = (raw as { text?: string } | null)?.text;
-  if (!text || !text.trim()) throw new AiError("malformed", "The AI did not return rewritten copy.");
+  if (!text || !text.trim())
+    throw new AiError("malformed", "The AI did not return rewritten copy.");
   return text.trim();
 }

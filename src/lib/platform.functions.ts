@@ -17,8 +17,13 @@ export const getPlatformState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => idInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { platformAdaptationsSchema, consistencyCheckSchema, healthSchema, healthHistorySchema, savedHooksSchema } =
-      await import("./platform-schema");
+    const {
+      platformAdaptationsSchema,
+      consistencyCheckSchema,
+      healthSchema,
+      healthHistorySchema,
+      savedHooksSchema,
+    } = await import("./platform-schema");
     const { personaSchema } = await import("./intelligence-schema");
 
     const { data: row, error } = await context.supabase
@@ -45,7 +50,9 @@ export const getPlatformState = createServerFn({ method: "GET" })
       name: row.name,
       adaptations: adaptations.success ? adaptations.data.items : [],
       consistency: consistency.success && consistency.data.updatedAt ? consistency.data : null,
-      health: (items[0] ? healthSchema.safeParse(items[0]) : null)?.success ? items[0] ?? null : null,
+      health: (items[0] ? healthSchema.safeParse(items[0]) : null)?.success
+        ? (items[0] ?? null)
+        : null,
       healthHistory: items,
       persona: persona.success ? persona.data : null,
       personaAi: personaAi.success ? personaAi.data : null,
@@ -70,7 +77,8 @@ export const runPlatformAdaptations = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { campaignContext } = await import("./ai/context.server");
     const { adaptForPlatform } = await import("./ai/platform.server");
-    const { platformAdaptationsSchema, platformAdaptationSchema } = await import("./platform-schema");
+    const { platformAdaptationsSchema, platformAdaptationSchema } =
+      await import("./platform-schema");
     const { aiErrorMessage } = await import("./ai/generator.server");
 
     const { campaign, ctx } = await campaignContext(context.supabase, data.id, context.userId);
@@ -98,7 +106,10 @@ export const runPlatformAdaptations = createServerFn({ method: "POST" })
         ...kept.filter((item) => !data.platforms.includes(item.platform)),
         ...produced,
       ];
-      const value = platformAdaptationsSchema.parse({ items: merged, updatedAt: new Date().toISOString() });
+      const value = platformAdaptationsSchema.parse({
+        items: merged,
+        updatedAt: new Date().toISOString(),
+      });
       const { error } = await context.supabase
         .from("campaigns")
         .update({ platform_adaptations: value as unknown as Json })
@@ -117,7 +128,8 @@ export const savePlatformAdaptation = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), adaptation: z.unknown() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { platformAdaptationsSchema, platformAdaptationSchema } = await import("./platform-schema");
+    const { platformAdaptationsSchema, platformAdaptationSchema } =
+      await import("./platform-schema");
     const incoming = platformAdaptationSchema.parse({
       ...(data.adaptation as Record<string, unknown>),
       edited: true,
@@ -139,7 +151,10 @@ export const savePlatformAdaptation = createServerFn({ method: "POST" })
       ? items.map((item) => (item.platform === incoming.platform ? incoming : item))
       : [...items, incoming];
 
-    const value = platformAdaptationsSchema.parse({ items: next, updatedAt: new Date().toISOString() });
+    const value = platformAdaptationsSchema.parse({
+      items: next,
+      updatedAt: new Date().toISOString(),
+    });
     const { error } = await context.supabase
       .from("campaigns")
       .update({ platform_adaptations: value as unknown as Json })
@@ -164,7 +179,8 @@ export const improveAdaptationFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { campaignContext } = await import("./ai/context.server");
     const { improveAdaptation } = await import("./ai/platform.server");
-    const { platformAdaptationsSchema, platformAdaptationSchema } = await import("./platform-schema");
+    const { platformAdaptationsSchema, platformAdaptationSchema } =
+      await import("./platform-schema");
     const { aiErrorMessage } = await import("./ai/generator.server");
 
     const { campaign, ctx } = await campaignContext(context.supabase, data.id, context.userId);
@@ -179,7 +195,11 @@ export const improveAdaptationFn = createServerFn({ method: "POST" })
         current,
         instruction: data.instruction,
       });
-      const next = platformAdaptationSchema.parse({ ...adaptation, platform: data.platform, edited: false });
+      const next = platformAdaptationSchema.parse({
+        ...adaptation,
+        platform: data.platform,
+        edited: false,
+      });
       const value = platformAdaptationsSchema.parse({
         items: (parsed.success ? parsed.data.items : []).map((item) =>
           item.platform === data.platform ? next : item,
@@ -212,7 +232,8 @@ export const runConsistencyCheck = createServerFn({ method: "POST" })
     const { campaign, ctx } = await campaignContext(context.supabase, data.id, context.userId);
     const parsed = platformAdaptationsSchema.safeParse(campaign.platform_adaptations);
     const items = parsed.success ? parsed.data.items : [];
-    if (items.length < 2) throw new Error("Generate at least two platform adaptations before checking consistency.");
+    if (items.length < 2)
+      throw new Error("Generate at least two platform adaptations before checking consistency.");
 
     try {
       const { check } = await checkConsistency(ctx, { adaptations: items });
@@ -260,7 +281,11 @@ export const runCampaignHealth = createServerFn({ method: "POST" })
 
     try {
       const { health } = await reviewHealth(ctx, {
-        sections: list.map((s) => ({ type: s.section_type, content: s.content, isDemo: s.is_demo })),
+        sections: list.map((s) => ({
+          type: s.section_type,
+          content: s.content,
+          isDemo: s.is_demo,
+        })),
         assets: (assets ?? []).map((a) => ({ kind: a.kind, name: a.name, status: a.status })),
         adaptations: adaptations.success ? adaptations.data.items.length : 0,
         hasPlan: Boolean(campaign.production_plan),
@@ -504,7 +529,9 @@ export const saveComparison = createServerFn({ method: "POST" })
     const parsed = comparisonsSchema.safeParse(row.comparisons);
     const items = parsed.success ? parsed.data.items : [];
     const now = new Date().toISOString();
-    const existing = data.comparisonId ? items.find((item) => item.id === data.comparisonId) : undefined;
+    const existing = data.comparisonId
+      ? items.find((item) => item.id === data.comparisonId)
+      : undefined;
 
     const record = comparisonSchema.parse({
       id: existing?.id ?? `cmp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -549,7 +576,9 @@ export const deleteComparison = createServerFn({ method: "POST" })
     if (loadError) throw new Error(loadError.message);
     const parsed = comparisonsSchema.safeParse(row?.comparisons);
     const value = comparisonsSchema.parse({
-      items: (parsed.success ? parsed.data.items : []).filter((item) => item.id !== data.comparisonId),
+      items: (parsed.success ? parsed.data.items : []).filter(
+        (item) => item.id !== data.comparisonId,
+      ),
     });
     const { error } = await context.supabase
       .from("campaigns")

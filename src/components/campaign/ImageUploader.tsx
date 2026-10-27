@@ -75,7 +75,10 @@ export function ImageUploader({ userId, value, onChange }: Props) {
   const remove = async (image: UploadedImage) => {
     if (busy) return;
     const { error } = await supabase.storage.from("product-images").remove([image.storage_path]);
-    if (error) { toast.error("Could not remove image", { description: error.message }); return; }
+    if (error) {
+      toast.error("Could not remove image", { description: error.message });
+      return;
+    }
     URL.revokeObjectURL(image.previewUrl);
     onChange(value.filter((i) => i.storage_path !== image.storage_path));
   };
@@ -133,7 +136,13 @@ export function ImageUploader({ userId, value, onChange }: Props) {
         PNG, JPG, WEBP, GIF or AVIF up to 8 MB. Stored privately and linked to this campaign only.
       </p>
       {value.length > 0 && (
-        <Button type="button" variant="ghost" size="sm" disabled={busy || value.length >= MAX_FILES} onClick={() => inputRef.current?.click()}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy || value.length >= MAX_FILES}
+          onClick={() => inputRef.current?.click()}
+        >
           Add images
         </Button>
       )}

@@ -47,7 +47,9 @@ function BuilderPage() {
 
   const steps = stateQuery.data?.steps ?? [];
   const doneCount = steps.filter((step) => step.done).length;
-  const blocked = steps.filter((step) => !step.implemented || (step.provider && !step.provider.configured));
+  const blocked = steps.filter(
+    (step) => !step.implemented || (step.provider && !step.provider.configured),
+  );
 
   const shell = (children: React.ReactNode) => (
     <AppShell email={user?.email ?? null} name={profileQuery.data?.full_name ?? null}>
@@ -86,8 +88,8 @@ function BuilderPage() {
       <header className="mt-6">
         <h1 className="text-3xl font-semibold tracking-tight">Commercial Builder</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          The real state of your commercial. Nothing here is marked complete unless the work actually exists in
-          your campaign.
+          The real state of your commercial. Nothing here is marked complete unless the work
+          actually exists in your campaign.
         </p>
         <p className="mt-3 text-sm font-medium">
           {doneCount} of {steps.length} steps complete
@@ -100,14 +102,16 @@ function BuilderPage() {
             <AlertTriangle className="size-4" /> {blocked.length} step(s) cannot run in this build
           </p>
           <p className="mt-1 text-muted-foreground">
-            SnapBrief writes the direction for these steps but never claims to have produced the media.
+            SnapBrief writes the direction for these steps but never claims to have produced the
+            media.
           </p>
         </div>
       )}
 
       <ol className="mt-6 space-y-3">
         {steps.map((step, index) => {
-          const unavailable = !step.implemented || Boolean(step.provider && !step.provider.configured);
+          const unavailable =
+            !step.implemented || Boolean(step.provider && !step.provider.configured);
           return (
             <li
               key={step.id}
@@ -136,19 +140,22 @@ function BuilderPage() {
                     {step.provider && !step.provider.configured && (
                       <p className="mt-2 text-xs font-medium text-destructive">
                         NOT CONFIGURED — {step.provider.label} needs{" "}
-                        {step.provider.requiredSecrets.join(" or ") || "a provider key"} in Project Settings →
-                        Secrets.
+                        {step.provider.requiredSecrets.join(" or ") || "a provider key"} in Project
+                        Settings → Secrets.
                       </p>
                     )}
                     {!step.implemented && (
                       <p className="mt-1 text-xs font-medium text-muted-foreground">
-                        NOT IMPLEMENTED in this build — no {step.label.toLowerCase()} can be produced here.
+                        NOT IMPLEMENTED in this build — no {step.label.toLowerCase()} can be
+                        produced here.
                       </p>
                     )}
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-2">
-                  <Badge variant={step.done ? "secondary" : unavailable ? "destructive" : "outline"}>
+                  <Badge
+                    variant={step.done ? "secondary" : unavailable ? "destructive" : "outline"}
+                  >
                     {step.done ? "Done" : unavailable ? "Blocked" : "Pending"}
                   </Badge>
                   {step.route === "director" && (

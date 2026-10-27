@@ -17,7 +17,8 @@ export const getLabState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => idInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { productionPlanSchema, variationsSchema, hooksSchema } = await import("./production-schema");
+    const { productionPlanSchema, variationsSchema, hooksSchema } =
+      await import("./production-schema");
     const { data: row, error } = await context.supabase
       .from("campaigns")
       .select(
@@ -201,7 +202,12 @@ export const getBuilderState = createServerFn({ method: "GET" })
         route: args.route ?? null,
         implemented: args.implemented ?? true,
         provider: p
-          ? { id: p.id, label: p.label, configured: p.configured, requiredSecrets: p.requiredSecrets }
+          ? {
+              id: p.id,
+              label: p.label,
+              configured: p.configured,
+              requiredSecrets: p.requiredSecrets,
+            }
           : null,
       };
     };
@@ -251,9 +257,10 @@ export const getBuilderState = createServerFn({ method: "GET" })
           label: "Creative variations",
           description: "Explored creative levers in the Creative Lab.",
           done: variations.success && variations.data.items.length > 0,
-          detail: variations.success && variations.data.items.length > 0
-            ? `${variations.data.items.length} variation(s)${row.selected_variation_id ? " · one selected" : ""}`
-            : "No variations generated yet.",
+          detail:
+            variations.success && variations.data.items.length > 0
+              ? `${variations.data.items.length} variation(s)${row.selected_variation_id ? " · one selected" : ""}`
+              : "No variations generated yet.",
           route: "lab",
         }),
         step({
@@ -261,7 +268,8 @@ export const getBuilderState = createServerFn({ method: "GET" })
           label: "Reference & image assets",
           description: "Real generated images stored privately.",
           done: readyImages > 0,
-          detail: readyImages > 0 ? `${readyImages} image asset(s) ready.` : "No images generated yet.",
+          detail:
+            readyImages > 0 ? `${readyImages} image asset(s) ready.` : "No images generated yet.",
           providerId: "image",
           route: "studio",
         }),
@@ -543,7 +551,9 @@ export const createAssetFromVariation = createServerFn({ method: "POST" })
         status: "pending",
         prompt:
           variation.imagePrompt ||
-          [variation.visualDirection, variation.style, variation.message].filter(Boolean).join(". "),
+          [variation.visualDirection, variation.style, variation.message]
+            .filter(Boolean)
+            .join(". "),
         aspect_ratio: data.aspectRatio,
         metadata: { source: "creative-lab", variationId: variation.id } as Json,
       })
@@ -577,7 +587,10 @@ export const runHookLab = createServerFn({ method: "POST" })
       const hooks = await generateHooks(ctx, { channel: data.channel, count: data.count });
       const value = hooksSchema.parse({
         channel: data.channel,
-        items: hooks.map((hook, index) => ({ id: `h_${Date.now().toString(36)}_${index}`, ...hook })),
+        items: hooks.map((hook, index) => ({
+          id: `h_${Date.now().toString(36)}_${index}`,
+          ...hook,
+        })),
         updatedAt: new Date().toISOString(),
       });
       const { error } = await context.supabase

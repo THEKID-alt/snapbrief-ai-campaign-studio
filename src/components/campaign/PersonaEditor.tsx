@@ -2,7 +2,12 @@ import { ListEditor } from "@/components/campaign/ListEditor";
 import { TextAreaField, TextField } from "@/components/campaign/fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { generatePersona, getPlatformState, resetPersona, savePersona } from "@/lib/platform.functions";
+import {
+  generatePersona,
+  getPlatformState,
+  resetPersona,
+  savePersona,
+} from "@/lib/platform.functions";
 import type { Persona } from "@/lib/intelligence-schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,7 +45,8 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
     if (server) setDraft(server);
   }, [stateQuery.dataUpdatedAt, server]);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["platform-state", campaignId] });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["platform-state", campaignId] });
 
   const generateMutation = useMutation({
     mutationFn: () => generate({ data: { id: campaignId, keepEdits: false } }),
@@ -48,7 +54,8 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
       await invalidate();
       toast.success("Persona generated");
     },
-    onError: (error: Error) => toast.error("Could not generate the persona", { description: error.message }),
+    onError: (error: Error) =>
+      toast.error("Could not generate the persona", { description: error.message }),
   });
 
   const saveMutation = useMutation({
@@ -85,8 +92,16 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {draft && <Badge variant={edited ? "secondary" : "outline"}>{edited ? "Owner-edited" : "AI-generated"}</Badge>}
-          <Button size="sm" onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
+          {draft && (
+            <Badge variant={edited ? "secondary" : "outline"}>
+              {edited ? "Owner-edited" : "AI-generated"}
+            </Badge>
+          )}
+          <Button
+            size="sm"
+            onClick={() => generateMutation.mutate()}
+            disabled={generateMutation.isPending}
+          >
             {generateMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
@@ -120,7 +135,12 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
         </p>
       ) : (
         <div className="mt-5 space-y-4">
-          <TextField id="persona-name" label="Name" value={draft.name} onChange={(v) => set("name", v)} />
+          <TextField
+            id="persona-name"
+            label="Name"
+            value={draft.name}
+            onChange={(v) => set("name", v)}
+          />
           <TextAreaField
             id="persona-demographics"
             label="Demographics"
@@ -145,10 +165,13 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
                 onChange={(items) => set(key, items)}
               />
             ))}
-
           </div>
           <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+            {saveMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
             Save persona
           </Button>
         </div>

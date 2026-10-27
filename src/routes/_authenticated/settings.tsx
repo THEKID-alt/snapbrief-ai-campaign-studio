@@ -18,7 +18,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { title: "Settings — SnapBrief brand defaults" },
       {
         name: "description",
-        content: "Set your brand voice, audience and account details so every SnapBrief campaign starts on-brand.",
+        content:
+          "Set your brand voice, audience and account details so every SnapBrief campaign starts on-brand.",
       },
       { property: "og:title", content: "SnapBrief settings" },
       { property: "og:description", content: "Manage your brand defaults and account." },
@@ -77,7 +78,8 @@ function SettingsPage() {
     onError: (error: Error) => toast.error("Could not save", { description: error.message }),
   });
 
-  const set = (key: keyof FormState) => (value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  const set = (key: keyof FormState) => (value: string) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
 
   return (
     <AppShell email={user?.email ?? null} name={profileQuery.data?.full_name ?? null}>
@@ -94,8 +96,12 @@ function SettingsPage() {
           </div>
         ) : profileQuery.isError || !profileQuery.data ? (
           <div role="alert" className="mt-8 space-y-4">
-            <p className="text-sm text-destructive">Settings could not load. Your saved details have not been changed.</p>
-            <Button variant="outline" onClick={() => profileQuery.refetch()}>Try again</Button>
+            <p className="text-sm text-destructive">
+              Settings could not load. Your saved details have not been changed.
+            </p>
+            <Button variant="outline" onClick={() => profileQuery.refetch()}>
+              Try again
+            </Button>
           </div>
         ) : (
           <form
@@ -107,7 +113,12 @@ function SettingsPage() {
           >
             <section className="card-surface space-y-4 p-6">
               <h2 className="text-lg font-semibold">Account</h2>
-              <TextField label="Full name" id="full_name" value={form.full_name} onChange={set("full_name")} />
+              <TextField
+                label="Full name"
+                id="full_name"
+                value={form.full_name}
+                onChange={set("full_name")}
+              />
               <div className="rounded-lg bg-secondary px-4 py-3 text-sm">
                 <span className="text-muted-foreground">Email</span>
                 <p className="font-medium">{user?.email}</p>
@@ -120,7 +131,8 @@ function SettingsPage() {
                 <div className="rounded-lg bg-secondary px-4 py-3 text-sm">
                   <span className="text-muted-foreground">Generations used</span>
                   <p className="font-medium">
-                    {profileQuery.data?.ai_credits_used ?? 0} / {profileQuery.data?.ai_credits_limit ?? 0}
+                    {profileQuery.data?.ai_credits_used ?? 0} /{" "}
+                    {profileQuery.data?.ai_credits_limit ?? 0}
                   </p>
                 </div>
               </div>
@@ -128,7 +140,12 @@ function SettingsPage() {
 
             <section className="card-surface space-y-4 p-6">
               <h2 className="text-lg font-semibold">Brand defaults</h2>
-              <TextField label="Brand name" id="brand_name" value={form.brand_name} onChange={set("brand_name")} />
+              <TextField
+                label="Brand name"
+                id="brand_name"
+                value={form.brand_name}
+                onChange={set("brand_name")}
+              />
               <TextField
                 label="Website"
                 id="brand_website"

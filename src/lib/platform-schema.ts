@@ -6,7 +6,14 @@ import { z } from "zod";
  * persisted on the campaign row, so the UI never renders raw model output.
  */
 
-export const PLATFORMS = ["instagram", "tiktok", "facebook", "linkedin", "email", "landing"] as const;
+export const PLATFORMS = [
+  "instagram",
+  "tiktok",
+  "facebook",
+  "linkedin",
+  "email",
+  "landing",
+] as const;
 export type PlatformId = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABELS: Record<PlatformId, string> = {

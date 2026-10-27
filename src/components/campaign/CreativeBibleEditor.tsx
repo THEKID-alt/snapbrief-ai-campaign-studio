@@ -52,15 +52,24 @@ export function CreativeBibleEditor({
             <BookOpen className="size-4 text-primary" /> Creative Bible
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Every future generation for this campaign reads these rules, so copy and visuals stay consistent.
+            Every future generation for this campaign reads these rules, so copy and visuals stay
+            consistent.
           </p>
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => setForm(initial)} disabled={!dirty}>
             <RotateCcw className="size-4" /> Reset
           </Button>
-          <Button size="sm" onClick={() => mutation.mutate()} disabled={!dirty || mutation.isPending}>
-            {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          <Button
+            size="sm"
+            onClick={() => mutation.mutate()}
+            disabled={!dirty || mutation.isPending}
+          >
+            {mutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
             Save
           </Button>
         </div>
@@ -116,8 +125,18 @@ export function CreativeBibleEditor({
           onChange={(value) => set("typographyPreference", value)}
           placeholder="Modern geometric sans, tight tracking"
         />
-        <TextField label="Tone" id="cb-tone" value={form.tone} onChange={(value) => set("tone", value)} />
-        <TextField label="Call to action" id="cb-cta" value={form.cta} onChange={(value) => set("cta", value)} />
+        <TextField
+          label="Tone"
+          id="cb-tone"
+          value={form.tone}
+          onChange={(value) => set("tone", value)}
+        />
+        <TextField
+          label="Call to action"
+          id="cb-cta"
+          value={form.cta}
+          onChange={(value) => set("cta", value)}
+        />
         <TextAreaField
           label="Core message"
           id="cb-core"

@@ -240,8 +240,8 @@ export async function analyseCompetitors(
     temperature: 0.5,
     prompt: [
       researched
-        ? "Analyse the competitors using the RESEARCHED SOURCE TEXT below. Mark every claim that comes from the source text as evidence:\"researched\"."
-        : "No live research provider is configured, so you have no source material. Every competitor claim must be marked evidence:\"hypothesis\" and phrased as a likely pattern, never as fact. Set researched to false.",
+        ? 'Analyse the competitors using the RESEARCHED SOURCE TEXT below. Mark every claim that comes from the source text as evidence:"researched".'
+        : 'No live research provider is configured, so you have no source material. Every competitor claim must be marked evidence:"hypothesis" and phrased as a likely pattern, never as fact. Set researched to false.',
       input.competitors.length
         ? `Competitors named by the user: ${input.competitors.join(", ")}`
         : "The user named no competitors — reason about the likely competitive set for this category instead.",
@@ -262,7 +262,10 @@ export async function analyseCompetitors(
 /* Stage 7 — Campaign review and recommendations */
 export async function reviewCampaign(
   ctx: DirectorContext,
-  state: { sections: Array<{ type: string; content: unknown }>; assets: Array<{ kind: string; name: string; status: string }> },
+  state: {
+    sections: Array<{ type: string; content: unknown }>;
+    assets: Array<{ kind: string; name: string; status: string }>;
+  },
 ): Promise<CampaignReview> {
   const result = await stage(reviewSchema, {
     label: "the campaign review",
@@ -285,7 +288,11 @@ export async function reviewCampaign(
 /* Stage 8 — Natural-language campaign control ("Ask SnapBrief") */
 export async function interpretEdit(
   ctx: DirectorContext,
-  args: { instruction: string; availableSections: readonly string[]; assets: Array<{ purpose: string; kind: string }> },
+  args: {
+    instruction: string;
+    availableSections: readonly string[];
+    assets: Array<{ purpose: string; kind: string }>;
+  },
 ): Promise<DirectorEdit> {
   const result = await stage(directorEditSchema, {
     label: "the requested change",
@@ -349,7 +356,8 @@ export async function generateHooks(
       `Return JSON: {"hooks":[{"hook":string,"why":string,"style":string}]}`,
     ].join("\n"),
   });
-  const parsed = (raw as { hooks?: Array<{ hook?: string; why?: string; style?: string }> } | null)?.hooks;
+  const parsed = (raw as { hooks?: Array<{ hook?: string; why?: string; style?: string }> } | null)
+    ?.hooks;
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new AiError("malformed", "The AI did not return any hooks.");
   }
@@ -359,7 +367,10 @@ export async function generateHooks(
 }
 
 /* Derive a brand kit from a website/description (Brand Kit assistant) */
-export async function deriveBrandKit(input: { description: string; website?: string }): Promise<BrandKit> {
+export async function deriveBrandKit(input: {
+  description: string;
+  website?: string;
+}): Promise<BrandKit> {
   const result = await stage(brandKitSchema.omit({ logoPath: true }), {
     label: "the brand kit",
     temperature: 0.5,
@@ -399,6 +410,7 @@ export async function writeMediaPrompt(
       .join("\n"),
   });
   const prompt = (raw as { prompt?: string } | null)?.prompt;
-  if (!prompt || !prompt.trim()) throw new AiError("malformed", "The AI did not return a usable prompt.");
+  if (!prompt || !prompt.trim())
+    throw new AiError("malformed", "The AI did not return a usable prompt.");
   return prompt.trim();
 }

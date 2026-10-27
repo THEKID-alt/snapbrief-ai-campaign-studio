@@ -21,12 +21,7 @@ export type AiProvider = {
 };
 
 export type AiErrorCode =
-  | "no_provider"
-  | "rate_limited"
-  | "payment_required"
-  | "network"
-  | "malformed"
-  | "provider_error";
+  "no_provider" | "rate_limited" | "payment_required" | "network" | "malformed" | "provider_error";
 
 export class AiError extends Error {
   code: AiErrorCode;
@@ -41,7 +36,10 @@ const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const DEFAULT_MODEL = "google/gemini-3.5-flash";
 
 function extractJson(raw: string): unknown {
-  const trimmed = raw.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "");
+  const trimmed = raw
+    .trim()
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```$/, "");
   try {
     return JSON.parse(trimmed);
   } catch {
@@ -101,9 +99,9 @@ function createLovableGatewayProvider(apiKey: string, model = DEFAULT_MODEL): Ai
         );
       }
 
-      const payload = (await response.json().catch(() => null)) as
-        | { choices?: Array<{ message?: { content?: string } }> }
-        | null;
+      const payload = (await response.json().catch(() => null)) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      } | null;
       const content = payload?.choices?.[0]?.message?.content;
       if (!content) {
         throw new AiError("malformed", "The AI service returned an empty response.");

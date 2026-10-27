@@ -10,7 +10,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { deleteCampaign, duplicateCampaign, listCampaigns, renameCampaign } from "@/lib/campaigns.functions";
+import {
+  deleteCampaign,
+  duplicateCampaign,
+  listCampaigns,
+  renameCampaign,
+} from "@/lib/campaigns.functions";
 import { getProfile } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -83,7 +88,10 @@ function Dashboard() {
 
   const renameMutation = useMutation({
     mutationFn: (data: { id: string; name: string }) => rename({ data }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["campaigns"] }); toast.success("Campaign renamed"); },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      toast.success("Campaign renamed");
+    },
     onError: (error: Error) => toast.error("Could not rename", { description: error.message }),
   });
 
@@ -109,11 +117,13 @@ function Dashboard() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight">
-              {profile?.full_name ? `Welcome back, ${profile.full_name.split(" ")[0]}` : "Your campaigns"}
+              {profile?.full_name
+                ? `Welcome back, ${profile.full_name.split(" ")[0]}`
+                : "Your campaigns"}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {campaigns.length} campaign{campaigns.length === 1 ? "" : "s"} · {creditsUsed} of {creditsLimit}{" "}
-              generations recorded
+              {campaigns.length} campaign{campaigns.length === 1 ? "" : "s"} · {creditsUsed} of{" "}
+              {creditsLimit} generations recorded
             </p>
           </div>
           <Button asChild size="lg">
@@ -142,7 +152,9 @@ function Dashboard() {
                 onClick={() => setStatus(option)}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-sm font-medium capitalize transition-colors",
-                  status === option ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  status === option
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {option}
@@ -173,11 +185,13 @@ function Dashboard() {
                 <Sparkles className="size-6 text-accent" />
               </span>
               <h2 className="mt-4 text-lg font-semibold">
-                {campaigns.length === 0 ? "Create your first campaign" : "No campaigns match those filters"}
+                {campaigns.length === 0
+                  ? "Create your first campaign"
+                  : "No campaigns match those filters"}
               </h2>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                Describe your product once and SnapBrief writes the strategy, ads, social posts, email,
-                video script and landing page copy.
+                Describe your product once and SnapBrief writes the strategy, ads, social posts,
+                email, video script and landing page copy.
               </p>
               {campaigns.length === 0 && (
                 <Button asChild className="mt-6">
@@ -204,25 +218,42 @@ function Dashboard() {
                       </span>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label={`Actions for ${campaign.name}`}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Actions for ${campaign.name}`}
+                          >
                             <MoreHorizontal className="size-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem disabled={renameMutation.isPending} onClick={() => {
-                            const name = window.prompt("Campaign name", campaign.name)?.trim();
-                            if (!name || name === campaign.name) return;
-                            if (name.length < 2 || name.length > 160) { toast.error("Use a name between 2 and 160 characters."); return; }
-                            renameMutation.mutate({ id: campaign.id, name });
-                          }}>Rename</DropdownMenuItem>
-                          <DropdownMenuItem disabled={duplicateMutation.isPending} onClick={() => duplicateMutation.mutate(campaign.id)}>
+                          <DropdownMenuItem
+                            disabled={renameMutation.isPending}
+                            onClick={() => {
+                              const name = window.prompt("Campaign name", campaign.name)?.trim();
+                              if (!name || name === campaign.name) return;
+                              if (name.length < 2 || name.length > 160) {
+                                toast.error("Use a name between 2 and 160 characters.");
+                                return;
+                              }
+                              renameMutation.mutate({ id: campaign.id, name });
+                            }}
+                          >
+                            Rename
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={duplicateMutation.isPending}
+                            onClick={() => duplicateMutation.mutate(campaign.id)}
+                          >
                             <Copy className="size-4" /> Duplicate
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             disabled={deleteMutation.isPending}
                             className="text-destructive focus:text-destructive"
                             onClick={() => {
-                              if (window.confirm(`Delete "${campaign.name}"? This cannot be undone.`)) {
+                              if (
+                                window.confirm(`Delete "${campaign.name}"? This cannot be undone.`)
+                              ) {
                                 deleteMutation.mutate(campaign.id);
                               }
                             }}

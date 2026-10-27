@@ -134,9 +134,8 @@ export const generateAssetImage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { imageProviderConfigured, generateImage, base64ToBytes } = await import(
-      "./providers/image.server"
-    );
+    const { imageProviderConfigured, generateImage, base64ToBytes } =
+      await import("./providers/image.server");
     const { campaignContext, loadProductImages } = await import("./ai/context.server");
     const { writeMediaPrompt } = await import("./ai/director.server");
     const { aiErrorMessage } = await import("./ai/generator.server");
@@ -155,7 +154,8 @@ export const generateAssetImage = createServerFn({ method: "POST" })
       .maybeSingle();
     if (loadError) throw new Error(loadError.message);
     if (!source) throw new Error("Asset not found");
-    if (source.kind !== "image") throw new Error("Only image assets can be generated in this pass.");
+    if (source.kind !== "image")
+      throw new Error("Only image assets can be generated in this pass.");
 
     // Variations get their own row so the original stays intact.
     let targetId = source.id;
@@ -233,7 +233,8 @@ export const generateAssetImage = createServerFn({ method: "POST" })
       const { error: uploadError } = await supabase.storage
         .from(ASSET_BUCKET)
         .upload(path, bytes, { contentType: image.mimeType, upsert: true });
-      if (uploadError) return await fail(`Could not store the generated image: ${uploadError.message}`);
+      if (uploadError)
+        return await fail(`Could not store the generated image: ${uploadError.message}`);
 
       const { error: updateError } = await supabase
         .from("campaign_assets")

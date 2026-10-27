@@ -13,7 +13,11 @@ type Client = SupabaseClient<Database>;
 
 export type CampaignRow = Database["public"]["Tables"]["campaigns"]["Row"];
 
-export async function loadCampaign(supabase: Client, id: string, userId: string): Promise<CampaignRow> {
+export async function loadCampaign(
+  supabase: Client,
+  id: string,
+  userId: string,
+): Promise<CampaignRow> {
   const { data, error } = await supabase
     .from("campaigns")
     .select("*")

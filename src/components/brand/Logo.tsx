@@ -17,10 +17,7 @@ export function LogoMark({ className }: { className?: string }) {
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <path
-        d="M19.6 16.2l-6.4 7.6h4.2l-1 4.7 6.6-8h-4.3l0.9-4.3z"
-        fill="var(--color-accent)"
-      />
+      <path d="M19.6 16.2l-6.4 7.6h4.2l-1 4.7 6.6-8h-4.3l0.9-4.3z" fill="var(--color-accent)" />
     </svg>
   );
 }
