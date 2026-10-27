@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { listComparisons, saveComparison } from "@/lib/platform.functions";
+import { deleteComparison, listComparisons, saveComparison } from "@/lib/platform.functions";
 import type { Variation } from "@/lib/production-schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +23,12 @@ export function ABComparison({ campaignId, variations }: { campaignId: string; v
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["comparisons", campaignId] }); toast.success("Comparison saved"); },
     onError: (error: Error) => toast.error("Could not save comparison", { description: error.message }),
   });
+  const remove = useServerFn(deleteComparison);
+  const removal = useMutation({
+    mutationFn: (comparisonId: string) => remove({ data: { id: campaignId, comparisonId } }),
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: ["comparisons", campaignId] }); toast.success("Comparison deleted"); },
+    onError: (error: Error) => toast.error("Could not delete comparison", { description: error.message }),
+  });
   return <section className="mt-8 space-y-4 border-t border-border pt-6">
     <h2 className="text-xl font-semibold">A/B comparison</h2>
     {variations.length < 2 ? <p className="text-sm text-muted-foreground">No pair of variations available.</p> : <>
@@ -40,6 +46,6 @@ export function ABComparison({ campaignId, variations }: { campaignId: string; v
       <Button onClick={() => mutation.mutate()} disabled={!left || !right || leftId === rightId || mutation.isPending}>Save comparison</Button>
     </>}
     {query.isError && <p role="alert" className="text-sm text-destructive">Saved comparisons could not load.</p>}
-    {query.data?.map(c => <div key={c.id} className="border-t border-border py-3 text-sm"><p className="font-medium">{c.leftLabel} / {c.rightLabel} · {c.winner === "undecided" ? "Undecided" : c.winner === "left" ? "Preferred: A" : "Preferred: B"}</p><p className="whitespace-pre-wrap break-words text-muted-foreground">{c.notes}</p></div>)}
+    {query.data?.map(c => <div key={c.id} className="flex items-start justify-between gap-3 border-t border-border py-3 text-sm"><div><p className="font-medium">{c.leftLabel} / {c.rightLabel} · {c.winner === "undecided" ? "Undecided" : c.winner === "left" ? "Preferred: A" : "Preferred: B"}</p><p className="whitespace-pre-wrap break-words text-muted-foreground">{c.notes}</p></div><Button size="sm" variant="ghost" disabled={removal.isPending} onClick={() => window.confirm("Delete this comparison?") && removal.mutate(c.id)}>Delete</Button></div>)}
   </section>;
 }

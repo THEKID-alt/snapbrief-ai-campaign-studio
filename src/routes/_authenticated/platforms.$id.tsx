@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 import { getProviderStatus } from "@/lib/director.functions";
-import { getPlatformState, runPlatformAdaptations, savePlatformAdaptation, runConsistencyCheck, runCampaignHealth } from "@/lib/platform.functions";
+import { getPlatformState, runPlatformAdaptations, savePlatformAdaptation, runConsistencyCheck, runCampaignHealth, improveAdaptationFn } from "@/lib/platform.functions";
 import { PLATFORMS, PLATFORM_LABELS, type PlatformId, type PlatformAdaptation } from "@/lib/platform-schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -42,6 +42,12 @@ function PlatformsPage() {
     onSuccess: async (_data, action) => { if (typeof action !== "string") setDrafts(prev => ({ ...prev, [action.platform]: undefined })); await client.invalidateQueries({ queryKey: ["platforms", id] }); toast.success("Campaign updated"); },
     onError: (error: Error) => toast.error("Could not update campaign", { description: error.message }),
   });
+  const improve = useServerFn(improveAdaptationFn);
+  const improveMutation = useMutation({
+    mutationFn: (args: { platform: PlatformId; instruction: string }) => improve({ data: { id, ...args } }),
+    onSuccess: async (_d, args) => { setDrafts(prev => ({ ...prev, [args.platform]: undefined })); await client.invalidateQueries({ queryKey: ["platforms", id] }); toast.success("Adaptation improved"); },
+    onError: (error: Error) => toast.error("Could not improve adaptation", { description: error.message }),
+  });
   return <AppShell email={user?.email ?? null}><div className="mx-auto max-w-5xl">
     <CampaignNav id={id} current="platforms" />
     <h1 className="mt-6 text-3xl font-semibold">Platforms & health</h1>
@@ -51,7 +57,8 @@ function PlatformsPage() {
       <section className="mt-8 space-y-4 border-t border-border pt-6"><h2 className="text-xl font-semibold">Platform adaptations</h2>
         <div className="flex flex-wrap gap-2">{PLATFORMS.map(p => <Button key={p} variant={selected.includes(p) ? "secondary" : "outline"} aria-pressed={selected.includes(p)} onClick={() => setSelected(prev => prev.includes(p) ? prev.filter(v => v !== p) : [...prev, p])}>{PLATFORM_LABELS[p]}</Button>)}</div>
         <Button disabled={!configured || selected.length === 0 || mutation.isPending} onClick={() => mutation.mutate("adapt")}>Generate adaptations</Button>
-        {query.data.adaptations.map(item => { const draft = drafts[item.platform] ?? item; return <div key={item.platform} className="space-y-3 border-t border-border py-5"><h3 className="font-semibold">{PLATFORM_LABELS[item.platform]}</h3>{(["headline", "body", "cta"] as const).map(key => <div key={key}><label className="mb-2 block text-sm capitalize" htmlFor={`${item.platform}-${key}`}>{key}</label><Textarea id={`${item.platform}-${key}`} value={draft[key]} onChange={e => setDrafts(prev => ({ ...prev, [item.platform]: { ...draft, [key]: e.target.value } }))} /></div>)}<Button disabled={!drafts[item.platform] || mutation.isPending} onClick={() => mutation.mutate(draft)}>Save edits</Button></div>; })}
+        {query.data.adaptations.length === 0 && <p className="text-sm text-muted-foreground">No adaptations yet. Choose platforms and generate.</p>}
+        {query.data.adaptations.map(item => { const draft = drafts[item.platform] ?? item; return <div key={item.platform} className="space-y-3 border-t border-border py-5"><h3 className="font-semibold">{PLATFORM_LABELS[item.platform]}</h3>{(["headline", "body", "cta"] as const).map(key => <div key={key}><label className="mb-2 block text-sm capitalize" htmlFor={`${item.platform}-${key}`}>{key}</label><Textarea id={`${item.platform}-${key}`} value={draft[key]} onChange={e => setDrafts(prev => ({ ...prev, [item.platform]: { ...draft, [key]: e.target.value } }))} /></div>)}<div className="flex flex-wrap gap-2"><Button disabled={!drafts[item.platform] || mutation.isPending} onClick={() => mutation.mutate(draft)}>Save edits</Button><Button variant="outline" disabled={!configured || mutation.isPending || improveMutation.isPending} onClick={() => { const instruction = window.prompt("How should this adaptation improve?", "Make it more specific and native to the platform"); if (instruction && instruction.trim().length >= 2 && (!drafts[item.platform] || window.confirm("Discard unsaved edits?"))) improveMutation.mutate({ platform: item.platform, instruction: instruction.trim() }); }}>Make it better</Button></div></div>; })}
       </section>
       <section className="mt-8 space-y-4 border-t border-border pt-6"><h2 className="text-xl font-semibold">Cross-platform consistency</h2><Button variant="outline" disabled={!configured || query.data.adaptations.length < 2 || mutation.isPending} onClick={() => mutation.mutate("consistency")}>Check consistency</Button>{query.data.consistency && <><p>{query.data.consistency.score}/100 · {query.data.consistency.summary}</p>{query.data.consistency.issues.map((issue, i) => <p key={i} className="text-sm">{issue.platform}: {issue.problem} {issue.fix}</p>)}</>}</section>
       <section className="mt-8 space-y-4 border-t border-border pt-6"><h2 className="text-xl font-semibold">Campaign health</h2><Button variant="outline" disabled={!configured || mutation.isPending} onClick={() => mutation.mutate("health")}>Review campaign</Button>{query.data.healthHistory.map((review, i) => <div key={`${review.createdAt}-${i}`} className="space-y-2"><p className="font-semibold">{review.score}/100 · {review.createdAt ? new Date(review.createdAt).toLocaleString() : "Saved review"}</p>{review.demoData && <p className="text-sm text-accent-foreground">Review includes demo data.</p>}<p className="text-sm">{review.summary}</p>{review.recommendations.map((r, j) => <p key={j} className="text-sm text-muted-foreground">{r.title}: {r.detail}</p>)}</div>)}</section>
