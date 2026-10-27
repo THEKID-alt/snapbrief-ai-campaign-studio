@@ -5,6 +5,8 @@ import { CampaignReview } from "@/components/campaign/CampaignReview";
 import { CreativeBibleEditor } from "@/components/campaign/CreativeBibleEditor";
 import { NextSteps } from "@/components/campaign/NextSteps";
 import { SectionEditor } from "@/components/workspace/SectionEditor";
+import { SectionImprove } from "@/components/workspace/SectionImprove";
+import { CampaignNav } from "@/components/campaign/CampaignNav";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -167,6 +169,8 @@ function CampaignWorkspace() {
             <ArrowLeft className="size-4" /> All campaigns
           </Link>
         </Button>
+        <CampaignNav id={id} current="workspace" />
+
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -265,6 +269,15 @@ function CampaignWorkspace() {
               </Button>
               {isDirty && <span className="text-xs font-medium text-accent-foreground">Unsaved changes</span>}
             </div>
+
+            {activeSection && (
+              <SectionImprove
+                campaignId={id}
+                section={active}
+                isDirty={isDirty}
+                onApplied={() => setDrafts((prev) => ({ ...prev, [active]: undefined }))}
+              />
+            )}
 
             <div className="mt-6">
               {activeContent ? (

@@ -1,0 +1,82 @@
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { SECTION_LABELS, type SectionType } from "@/lib/campaign-schema";
+import { improveSectionFn, listSectionVersions, restoreSectionVersion } from "@/lib/sections.functions";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { History, Loader2, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+/** "Make it better" plus real, restorable version history for one section. */
+export function SectionImprove({
+  campaignId,
+  section,
+  isDirty,
+  onApplied,
+}: {
+  campaignId: string;
+  section: SectionType;
+  isDirty: boolean;
+  onApplied: () => void;
+}) {
+  const client = useQueryClient();
+  const improve = useServerFn(improveSectionFn);
+  const restore = useServerFn(restoreSectionVersion);
+  const list = useServerFn(listSectionVersions);
+  const [instruction, setInstruction] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
+  const versions = useQuery({
+    queryKey: ["section-versions", campaignId, section],
+    queryFn: () => list({ data: { campaignId, sectionType: section } }),
+    enabled: showHistory,
+  });
+  const refresh = async () => {
+    onApplied();
+    await client.invalidateQueries({ queryKey: ["campaign", campaignId] });
+    await client.invalidateQueries({ queryKey: ["section-versions", campaignId, section] });
+  };
+  const confirmDiscard = () => !isDirty || window.confirm("This replaces the section and discards unsaved edits. Continue?");
+  const improveMutation = useMutation({
+    mutationFn: () => improve({ data: { campaignId, sectionType: section, ...(instruction.trim() ? { instruction: instruction.trim() } : {}) } }),
+    onSuccess: async () => { setInstruction(""); await refresh(); toast.success(`${SECTION_LABELS[section]} improved — previous version saved to history`); },
+    onError: (error: Error) => toast.error("Could not improve section", { description: error.message }),
+  });
+  const restoreMutation = useMutation({
+    mutationFn: (versionId: string) => restore({ data: { campaignId, versionId } }),
+    onSuccess: async () => { await refresh(); toast.success("Version restored"); },
+    onError: (error: Error) => toast.error("Could not restore version", { description: error.message }),
+  });
+  const busy = improveMutation.isPending || restoreMutation.isPending;
+
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-card p-4">
+      <label htmlFor={`improve-${section}`} className="text-sm font-medium">Make it better</label>
+      <Textarea id={`improve-${section}`} className="mt-2" maxLength={1000} rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="Optional: e.g. punchier, more specific benefits, shorter" />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={() => confirmDiscard() && improveMutation.mutate()}>
+          {improveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Improve section
+        </Button>
+        <Button size="sm" variant="outline" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+          <History className="size-4" /> {showHistory ? "Hide history" : "Version history"}
+        </Button>
+      </div>
+      {showHistory && (
+        <div className="mt-4 space-y-2">
+          {versions.isPending ? <p className="text-sm text-muted-foreground">Loading versions…</p>
+            : versions.isError ? <p role="alert" className="text-sm text-destructive">{versions.error.message}</p>
+            : versions.data.length === 0 ? <p className="text-sm text-muted-foreground">No earlier versions yet. Improving or restoring saves one.</p>
+            : versions.data.map((v) => (
+              <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
+                <div>
+                  <p className="font-medium">{new Date(v.created_at).toLocaleString()} · {v.source}</p>
+                  {v.note && <p className="text-muted-foreground">{v.note}</p>}
+                </div>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => confirmDiscard() && restoreMutation.mutate(v.id)}>Restore</Button>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}

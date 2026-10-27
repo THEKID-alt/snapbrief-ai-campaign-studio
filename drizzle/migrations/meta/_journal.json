@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793113527999,
+      "tag": "0000_campaign_child_parent_owner_guards",
+      "breakpoints": true
+    }
+  ]
+}
