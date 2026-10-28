@@ -2,6 +2,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { planTextFieldSchema } from "./production-schema";
 
 /**
  * AI Director (production plan), Commercial Builder readiness, Creative Lab
@@ -122,6 +123,48 @@ export const regeneratePlanSection = createServerFn({ method: "POST" })
         .eq("user_id", context.userId);
       if (error) throw new Error(error.message);
       return plan;
+    } catch (error) {
+      throw new Error(aiErrorMessage(error));
+    }
+  });
+
+/**
+ * Per-field "Make it better" for the production plan. Extends the
+ * regeneratePlanSection pattern (same auth middleware + owner-scoped campaign
+ * lookup) but returns a suggestion WITHOUT persisting it, so the owner can
+ * Apply or Discard in the editor and unsaved edits are never overwritten.
+ */
+export const suggestPlanFieldImprovement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        field: planTextFieldSchema,
+        currentValue: z.string().max(8000),
+        instruction: z.string().max(1000).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { campaignContext } = await import("./ai/context.server");
+    const { improvePlanField } = await import("./ai/production.server");
+    const { productionPlanSchema } = await import("./production-schema");
+    const { aiErrorMessage } = await import("./ai/generator.server");
+
+    const { campaign, ctx } = await campaignContext(context.supabase, data.id, context.userId);
+    const parsed = productionPlanSchema.safeParse(campaign.production_plan);
+    if (!parsed.success) throw new Error("Generate the production plan first.");
+    if (!data.currentValue.trim()) throw new Error("Write something in this field first.");
+
+    try {
+      const result = await improvePlanField(ctx, {
+        plan: parsed.data,
+        field: data.field,
+        currentValue: data.currentValue,
+        ...(data.instruction ? { instruction: data.instruction } : {}),
+      });
+      return { field: data.field, suggestion: result.suggestion, model: result.model };
     } catch (error) {
       throw new Error(aiErrorMessage(error));
     }

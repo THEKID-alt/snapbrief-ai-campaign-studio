@@ -12,6 +12,7 @@ import {
   getLabState,
   regeneratePlanSection,
   runProductionPlan,
+  suggestPlanFieldImprovement,
   saveProductionPlan,
 } from "@/lib/lab.functions";
 import {
@@ -21,6 +22,7 @@ import {
   PLAN_PART_LABELS,
   emptyPlan,
   type PlanPart,
+  type PlanTextField,
   type ProductionPlan,
 } from "@/lib/production-schema";
 import { getProfile } from "@/lib/profile.functions";
@@ -29,8 +31,8 @@ import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Copy, Loader2, RefreshCw, Save, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/director/$id")({
@@ -54,7 +56,7 @@ export const Route = createFileRoute("/_authenticated/director/$id")({
   component: DirectorPage,
 });
 
-const TEXT_FIELDS: Array<{ key: keyof ProductionPlan; label: string; rows?: number }> = [
+const TEXT_FIELDS: Array<{ key: PlanTextField; label: string; rows?: number }> = [
   { key: "concept", label: "Concept", rows: 4 },
   { key: "hook", label: "Hook", rows: 2 },
   { key: "script", label: "Script", rows: 8 },
@@ -100,13 +102,22 @@ function DirectorPage() {
 
   const serverPlan = stateQuery.data?.plan ?? null;
 
+  // Sync the draft from the server only when the owner has no unsaved edits
+  // (draft still equals the last synced server plan). Refetches never clobber edits.
+  const lastSynced = useRef<string | null>(null);
   useEffect(() => {
-    if (serverPlan) {
-      setDraft(serverPlan);
+    if (!serverPlan) return;
+    const serverJson = JSON.stringify(serverPlan);
+    if (serverJson === lastSynced.current) return;
+    setDraft((prev) => {
+      const untouched = prev === null || JSON.stringify(prev) === lastSynced.current;
+      lastSynced.current = serverJson;
+      if (!untouched) return prev;
       setDuration(serverPlan.durationSeconds || 15);
       setAspect(serverPlan.aspectRatio || "16:9");
-    }
-  }, [stateQuery.dataUpdatedAt, serverPlan]);
+      return serverPlan;
+    });
+  }, [serverPlan]);
 
   const plan = draft;
   const dirty = Boolean(plan && serverPlan && JSON.stringify(plan) !== JSON.stringify(serverPlan));
@@ -349,13 +360,17 @@ function DirectorPage() {
           <section className="card-surface mt-6 space-y-5 p-6">
             <h2 className="text-lg font-semibold">Plan</h2>
             {TEXT_FIELDS.map((field) => (
-              <TextAreaField
-                key={String(field.key)}
-                id={`plan-${String(field.key)}`}
+              <PlanTextFieldEditor
+                key={field.key}
+                campaignId={id}
+                field={field.key}
                 label={field.label}
                 rows={field.rows ?? 3}
                 value={String(plan[field.key] ?? "")}
                 onChange={(value) => set(field.key, value)}
+                textConfigured={textConfigured}
+                providerLoading={providerQuery.isLoading}
+                instruction={instruction.trim()}
               />
             ))}
           </section>
@@ -486,5 +501,102 @@ function DirectorPage() {
         <p className="sr-only">{JSON.stringify(emptyPlan()).slice(0, 0)}</p>
       )}
     </>,
+  );
+}
+
+function PlanTextFieldEditor(props: {
+  campaignId: string;
+  field: PlanTextField;
+  label: string;
+  rows: number;
+  value: string;
+  onChange: (value: string) => void;
+  textConfigured: boolean;
+  providerLoading: boolean;
+  instruction: string;
+}) {
+  const suggest = useServerFn(suggestPlanFieldImprovement);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      suggest({
+        data: {
+          id: props.campaignId,
+          field: props.field,
+          currentValue: props.value,
+          ...(props.instruction ? { instruction: props.instruction } : {}),
+        },
+      }),
+    onMutate: () => {
+      setError(null);
+      setSuggestion(null);
+    },
+    onSuccess: (result) => setSuggestion(result.suggestion),
+    onError: (err: Error) => setError(err.message),
+  });
+
+  const disabled = !props.textConfigured || mutation.isPending || !props.value.trim();
+
+  return (
+    <div className="space-y-2">
+      <TextAreaField
+        id={`plan-${props.field}`}
+        label={props.label}
+        rows={props.rows}
+        value={props.value}
+        onChange={props.onChange}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => mutation.mutate()}
+          aria-label={`Make ${props.label.toLowerCase()} better`}
+        >
+          {mutation.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Wand2 className="size-4" />
+          )}
+          {mutation.isPending ? "Improving…" : "Make it better"}
+        </Button>
+        {!props.providerLoading && !props.textConfigured && (
+          <Badge variant="destructive">NOT CONFIGURED</Badge>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          Could not improve {props.label.toLowerCase()}: {error}
+        </p>
+      )}
+      {suggestion !== null && (
+        <div className="rounded-xl border border-primary/40 bg-secondary/40 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Suggested {props.label.toLowerCase()} (not applied yet)
+          </p>
+          <p className="mt-2 whitespace-pre-wrap text-sm">{suggestion}</p>
+          <div className="mt-3 flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                props.onChange(suggestion);
+                setSuggestion(null);
+                toast.success(`${props.label} updated — remember to save edits`);
+              }}
+            >
+              <Check className="size-4" /> Apply
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setSuggestion(null)}>
+              <X className="size-4" /> Discard
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
