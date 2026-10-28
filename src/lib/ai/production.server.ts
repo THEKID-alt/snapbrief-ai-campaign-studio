@@ -289,8 +289,7 @@ export async function improvePlanField(
       `Current value: ${JSON.stringify(currentValue)}`,
       "",
       `Rewrite only this field so it is sharper, more specific and more effective, staying consistent with the rest of the plan and the brand. Keep a similar length unless the owner instruction says otherwise. Return JSON: {"suggestion":string}`,
-    ]
-      .join("\n"),
+    ].join("\n"),
   });
   return { suggestion: value.suggestion, model };
 }
