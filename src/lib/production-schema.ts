@@ -77,6 +77,25 @@ export const PLAN_PART_LABELS: Record<PlanPart, string> = {
   cta: "Final CTA",
 };
 
+/** Single text fields of the plan that support a per-field "Make it better". */
+export const PLAN_TEXT_FIELDS = [
+  "concept",
+  "hook",
+  "script",
+  "cameraDirection",
+  "lighting",
+  "pacing",
+  "transitions",
+  "productPlacement",
+  "onScreenText",
+  "voiceoverDirection",
+  "musicDirection",
+  "soundDesign",
+  "finalCta",
+] as const;
+export type PlanTextField = (typeof PLAN_TEXT_FIELDS)[number];
+export const planTextFieldSchema = z.enum(PLAN_TEXT_FIELDS);
+
 /* ---------------- Creative Lab ---------------- */
 
 export const LEVERS = ["hook", "visualDirection", "style", "cta", "audience", "message"] as const;

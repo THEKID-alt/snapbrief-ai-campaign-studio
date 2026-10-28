@@ -17,6 +17,7 @@ import {
   productionPlanSchema,
   type Lever,
   type PlanPart,
+  type PlanTextField,
   type ProductionPlan,
 } from "../production-schema";
 import { AiError, requireTextProvider } from "./gemini.server";
@@ -255,4 +256,42 @@ export async function improveText(
   if (!text || !text.trim())
     throw new AiError("malformed", "The AI did not return rewritten copy.");
   return text.trim();
+}
+
+/**
+ * Suggest an improved value for ONE text field of the plan. Returns the
+ * suggestion only; the caller decides whether to apply it.
+ */
+export async function improvePlanField(
+  ctx: DirectorContext,
+  args: {
+    plan: ProductionPlan;
+    field: PlanTextField;
+    currentValue: string;
+    instruction?: string;
+  },
+): Promise<{ suggestion: string; model: string }> {
+  const { plan, field, currentValue, instruction } = args;
+  const { z: zod } = await import("zod");
+  const schema = zod.object({ suggestion: zod.string().trim().min(1) });
+  const { value, model } = await json(schema, {
+    label: `the ${field} field`,
+    temperature: 0.8,
+    prompt: [
+      `You are improving one field of an existing ${plan.durationSeconds}-second ${plan.aspectRatio} commercial plan.`,
+      instruction ? `Owner instruction: ${instruction}` : "",
+      "",
+      contextBlock(ctx),
+      "",
+      `Full plan for reference: ${JSON.stringify({ ...plan, [field]: currentValue })}`,
+      "",
+      `Field to improve: "${field}"`,
+      `Current value: ${JSON.stringify(currentValue)}`,
+      "",
+      `Rewrite only this field so it is sharper, more specific and more effective, staying consistent with the rest of the plan and the brand. Keep a similar length unless the owner instruction says otherwise. Return JSON: {"suggestion":string}`,
+    ]
+      .filter((line) => line !== "" || true)
+      .join("\n"),
+  });
+  return { suggestion: value.suggestion, model };
 }
