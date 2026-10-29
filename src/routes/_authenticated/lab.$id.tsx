@@ -288,15 +288,15 @@ function LabPage() {
             <Input
               id="variation-count"
               type="number"
-              min={1}
+              min={4}
               max={10}
               value={count}
               onChange={(event) =>
-                setCount(Math.min(10, Math.max(1, Number(event.target.value) || 4)))
+                setCount(Math.min(10, Math.max(4, Number(event.target.value) || 4)))
               }
             />
             <p className="text-xs text-muted-foreground">
-              Between 1 and 10. Four is the usual sweet spot.
+              Between 4 and 10. Four is the usual sweet spot.
             </p>
           </div>
           <div>
@@ -332,7 +332,14 @@ function LabPage() {
         />
 
         <Button
-          onClick={() => generateMutation.mutate()}
+          onClick={() => {
+            if (
+              Object.keys(drafts).length &&
+              !window.confirm("Replace variations and discard unsaved variation edits?")
+            )
+              return;
+            generateMutation.mutate();
+          }}
           disabled={!textConfigured || generateMutation.isPending}
         >
           {generateMutation.isPending ? (
@@ -397,6 +404,11 @@ function LabPage() {
                       variant="outline"
                       disabled={!textConfigured || reworkMutation.isPending}
                       onClick={() => {
+                        if (
+                          dirty &&
+                          !window.confirm("Replace this variation and discard its unsaved edits?")
+                        )
+                          return;
                         setBusyId(item.id);
                         reworkMutation.mutate({ variationId: item.id, mode: "regenerate" });
                       }}
@@ -506,6 +518,11 @@ function LabPage() {
                         !(improveText[item.id] ?? "").trim()
                       }
                       onClick={() => {
+                        if (
+                          dirty &&
+                          !window.confirm("Replace this variation and discard its unsaved edits?")
+                        )
+                          return;
                         setBusyId(item.id);
                         reworkMutation.mutate({
                           variationId: item.id,

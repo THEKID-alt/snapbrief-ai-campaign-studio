@@ -72,7 +72,13 @@ export function HookLab({
   const saveMutation = useMutation({
     mutationFn: (args: { hook: string; why: string; style: string }) =>
       save({
-        data: { id: campaignId, hook: args.hook, why: args.why, style: args.style, channel },
+        data: {
+          id: campaignId,
+          hook: args.hook,
+          why: args.why,
+          style: args.style,
+          channel: labQuery.data?.hooks?.channel ?? channel,
+        },
       }),
     onSuccess: async () => {
       await invalidate();

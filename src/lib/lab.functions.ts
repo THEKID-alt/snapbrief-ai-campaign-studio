@@ -2,7 +2,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { planTextFieldSchema } from "./production-schema";
+import { planTextFieldSchema, variationCountSchema } from "./production-schema";
 
 /**
  * AI Director (production plan), Commercial Builder readiness, Creative Lab
@@ -371,7 +371,7 @@ export const runVariations = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         levers: z.array(leverEnum).max(6).default([]),
-        count: z.number().int().min(1).max(10).default(4),
+        count: variationCountSchema.default(4),
         instruction: z.string().max(1000).optional(),
       })
       .parse(input),
@@ -407,7 +407,7 @@ export const runVariations = createServerFn({ method: "POST" })
       });
       const { error } = await context.supabase
         .from("campaigns")
-        .update({ variations: value as unknown as Json })
+        .update({ variations: value as unknown as Json, selected_variation_id: null })
         .eq("id", data.id)
         .eq("user_id", context.userId);
       if (error) throw new Error(error.message);

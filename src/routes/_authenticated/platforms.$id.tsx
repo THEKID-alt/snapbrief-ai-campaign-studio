@@ -13,6 +13,10 @@ import {
   improveAdaptationFn,
 } from "@/lib/platform.functions";
 import {
+  CONSISTENCY_DIMENSIONS,
+  CONSISTENCY_LABELS,
+  HEALTH_DIMENSIONS,
+  HEALTH_LABELS,
   PLATFORMS,
   PLATFORM_LABELS,
   type PlatformId,
@@ -212,6 +216,19 @@ function PlatformsPage() {
                   <p>
                     {query.data.consistency.score}/100 · {query.data.consistency.summary}
                   </p>
+                  <dl className="grid gap-3 sm:grid-cols-3">
+                    {CONSISTENCY_DIMENSIONS.map((key) => (
+                      <div key={key}>
+                        <dt className="text-sm text-muted-foreground">{CONSISTENCY_LABELS[key]}</dt>
+                        <dd>{query.data.consistency?.scores[key]}/100</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {query.data.consistency.intentionalDifferences.map((difference, i) => (
+                    <p key={i} className="text-sm">
+                      Intentional difference: {difference}
+                    </p>
+                  ))}
                   {query.data.consistency.issues.map((issue, i) => (
                     <p key={i} className="text-sm">
                       {issue.platform}: {issue.problem} {issue.fix}
@@ -241,6 +258,29 @@ function PlatformsPage() {
                     <p className="text-sm text-accent-foreground">Review includes demo data.</p>
                   )}
                   <p className="text-sm">{review.summary}</p>
+                  <dl className="grid gap-3 sm:grid-cols-3">
+                    {HEALTH_DIMENSIONS.map((key) => (
+                      <div key={key}>
+                        <dt className="text-sm text-muted-foreground">{HEALTH_LABELS[key]}</dt>
+                        <dd>{review.dimensions[key]}/100</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {review.strengths.map((text, i) => (
+                    <p key={`strength-${i}`} className="text-sm">
+                      Strength: {text}
+                    </p>
+                  ))}
+                  {review.weaknesses.map((text, i) => (
+                    <p key={`weakness-${i}`} className="text-sm">
+                      Weakness: {text}
+                    </p>
+                  ))}
+                  {review.warnings.map((text, i) => (
+                    <p key={`warning-${i}`} className="text-sm text-destructive">
+                      Warning: {text}
+                    </p>
+                  ))}
                   {review.recommendations.map((r, j) => (
                     <p key={j} className="text-sm text-muted-foreground">
                       {r.title}: {r.detail}
