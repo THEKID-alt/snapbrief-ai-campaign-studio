@@ -8,11 +8,12 @@ import {
   resetPersona,
   savePersona,
 } from "@/lib/platform.functions";
+import { getProviderStatus } from "@/lib/director.functions";
 import type { Persona } from "@/lib/intelligence-schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, RotateCcw, Save, Sparkles, UserRound } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 const LIST_FIELDS: Array<[keyof Persona, string]> = [
@@ -32,6 +33,9 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
   const generate = useServerFn(generatePersona);
   const save = useServerFn(savePersona);
   const reset = useServerFn(resetPersona);
+  const providers = useServerFn(getProviderStatus);
+  const providerQuery = useQuery({ queryKey: ["providers"], queryFn: () => providers({}) });
+  const configured = providerQuery.data?.some((p) => p.id === "gemini" && p.configured) ?? false;
 
   const stateQuery = useQuery({
     queryKey: ["platform-state", campaignId],
@@ -41,15 +45,23 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
   const [draft, setDraft] = useState<Persona | null>(null);
   const server = (stateQuery.data?.persona ?? null) as Persona | null;
 
+  const lastSynced = useRef<string | null>(null);
   useEffect(() => {
-    if (server) setDraft(server);
-  }, [stateQuery.dataUpdatedAt, server]);
+    const next = JSON.stringify(server);
+    if (next === lastSynced.current) return;
+    setDraft((prev) => {
+      const untouched = prev === null || JSON.stringify(prev) === lastSynced.current;
+      lastSynced.current = next;
+      return untouched ? server : prev;
+    });
+  }, [server]);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(server);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["platform-state", campaignId] });
 
   const generateMutation = useMutation({
-    mutationFn: () => generate({ data: { id: campaignId, keepEdits: false } }),
+    mutationFn: () => generate({ data: { id: campaignId, keepEdits: true } }),
     onSuccess: async () => {
       await invalidate();
       toast.success("Persona generated");
@@ -59,8 +71,10 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: () => save({ data: { id: campaignId, persona: draft } }),
-    onSuccess: async () => {
+    mutationFn: (persona: Persona) => save({ data: { id: campaignId, persona } }),
+    onSuccess: async (saved, submitted) => {
+      lastSynced.current = JSON.stringify(saved);
+      setDraft((prev) => (JSON.stringify(prev) === JSON.stringify(submitted) ? saved : prev));
       await invalidate();
       toast.success("Persona saved");
     },
@@ -69,7 +83,9 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
 
   const resetMutation = useMutation({
     mutationFn: () => reset({ data: { id: campaignId } }),
-    onSuccess: async () => {
+    onSuccess: async (restored) => {
+      lastSynced.current = JSON.stringify(restored);
+      setDraft(restored);
       await invalidate();
       toast.success("Restored the AI-generated persona");
     },
@@ -99,8 +115,21 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
           )}
           <Button
             size="sm"
-            onClick={() => generateMutation.mutate()}
-            disabled={generateMutation.isPending}
+            onClick={() => {
+              if (dirty) {
+                toast.error("Save your persona edits before regenerating.");
+                return;
+              }
+              generateMutation.mutate();
+            }}
+            disabled={
+              !configured ||
+              stateQuery.isPending ||
+              stateQuery.isError ||
+              generateMutation.isPending ||
+              resetMutation.isPending ||
+              saveMutation.isPending
+            }
           >
             {generateMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
@@ -113,8 +142,16 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => resetMutation.mutate()}
-              disabled={resetMutation.isPending || !edited}
+              onClick={() => {
+                if (window.confirm("Restore the generated persona and discard your persona edits?"))
+                  resetMutation.mutate();
+              }}
+              disabled={
+                resetMutation.isPending ||
+                generateMutation.isPending ||
+                saveMutation.isPending ||
+                (!edited && !dirty)
+              }
             >
               {resetMutation.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -127,7 +164,19 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
         </div>
       </div>
 
-      {stateQuery.isLoading ? (
+      {!providerQuery.isPending && !configured && (
+        <p className="mt-3 text-sm text-destructive">
+          NOT CONFIGURED — persona generation unavailable.
+        </p>
+      )}
+      {stateQuery.isError ? (
+        <div role="alert" className="mt-4 text-sm text-destructive">
+          {stateQuery.error.message}
+          <Button variant="outline" onClick={() => stateQuery.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : stateQuery.isLoading ? (
         <p className="mt-4 text-sm text-muted-foreground">Loading persona…</p>
       ) : !draft ? (
         <p className="mt-4 text-sm text-muted-foreground">
@@ -166,7 +215,17 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
               />
             ))}
           </div>
-          <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+          <Button
+            onClick={() => {
+              if (draft) saveMutation.mutate(draft);
+            }}
+            disabled={
+              !dirty ||
+              saveMutation.isPending ||
+              generateMutation.isPending ||
+              resetMutation.isPending
+            }
+          >
             {saveMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (

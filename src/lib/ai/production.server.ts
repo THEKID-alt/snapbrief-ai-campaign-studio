@@ -180,23 +180,28 @@ export async function buildVariations(
   args: { levers: Lever[]; count: number; instruction?: string },
 ): Promise<{ set: z.infer<typeof aiVariationSetSchema>; model: string }> {
   const levers = args.levers.length ? args.levers : (["hook", "message"] as Lever[]);
-  const { value, model } = await json(aiVariationSetSchema, {
-    label: "the creative variations",
-    temperature: 0.95,
-    prompt: [
-      `Produce ${args.count} genuinely different creative variations of this campaign.`,
-      `Vary these levers deliberately and keep everything else consistent: ${levers.join(", ")}.`,
-      "Each variation needs a short distinctive label, a usable headline, usable primary ad text, and a production-ready image prompt describing the real product.",
-      "`recommended` must exactly match one label. `why` is your creative hypothesis — never claim measured performance or predicted metrics.",
-      args.instruction ? `Owner direction: ${args.instruction}` : "",
-      "",
-      contextBlock(ctx),
-      "",
-      `Return JSON with exactly this shape: ${VARIATION_SHAPE}`,
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  });
+  const { value, model } = await json(
+    aiVariationSetSchema.extend({
+      variations: aiVariationSetSchema.shape.variations.length(args.count),
+    }),
+    {
+      label: "the creative variations",
+      temperature: 0.95,
+      prompt: [
+        `Produce ${args.count} genuinely different creative variations of this campaign.`,
+        `Vary these levers deliberately and keep everything else consistent: ${levers.join(", ")}.`,
+        "Each variation needs a short distinctive label, a usable headline, usable primary ad text, and a production-ready image prompt describing the real product.",
+        "`recommended` must exactly match one label. `why` is your creative hypothesis — never claim measured performance or predicted metrics.",
+        args.instruction ? `Owner direction: ${args.instruction}` : "",
+        "",
+        contextBlock(ctx),
+        "",
+        `Return JSON with exactly this shape: ${VARIATION_SHAPE}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+  );
   return { set: value, model };
 }
 

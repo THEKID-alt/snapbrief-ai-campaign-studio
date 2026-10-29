@@ -152,6 +152,8 @@ export const aiVariationSchema = z.object({
   imagePrompt: z.string().default(""),
 });
 
+export const variationCountSchema = z.number().int().min(4).max(10);
+
 export const aiVariationSetSchema = z.object({
   variations: z.array(aiVariationSchema).min(1),
   recommended: z.string().default(""),
