@@ -255,10 +255,25 @@ function PlatformsPage() {
               >
                 Check consistency
               </Button>
+              {query.data.consistency &&
+                query.data.adaptationsUpdatedAt > query.data.consistency.updatedAt && (
+                  <p role="status" className="text-sm text-accent-foreground">
+                    Adaptations changed after this check — re-run it for a current result.
+                  </p>
+                )}
               {query.data.consistency && (
                 <>
                   <p>
                     {query.data.consistency.score}/100 · {query.data.consistency.summary}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Checked {query.data.consistency.platformsChecked.length} platforms (
+                    {query.data.consistency.platformsChecked
+                      .map((p) => PLATFORM_LABELS[p as PlatformId] ?? p)
+                      .join(", ")}
+                    )
+                    {query.data.consistency.updatedAt &&
+                      ` · ${new Date(query.data.consistency.updatedAt).toLocaleString()}`}
                   </p>
                   <dl className="grid gap-3 sm:grid-cols-3">
                     {CONSISTENCY_DIMENSIONS.map((key) => (
@@ -275,7 +290,7 @@ function PlatformsPage() {
                   ))}
                   {query.data.consistency.issues.map((issue, i) => (
                     <p key={i} className="text-sm">
-                      {issue.platform}: {issue.problem} {issue.fix}
+                      [{issue.severity}] {issue.platform}: {issue.problem} {issue.fix}
                     </p>
                   ))}
                 </>
