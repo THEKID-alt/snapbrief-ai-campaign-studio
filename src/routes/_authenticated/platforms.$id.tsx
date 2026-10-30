@@ -12,6 +12,7 @@ import {
   runCampaignHealth,
   improveAdaptationFn,
 } from "@/lib/platform.functions";
+import { improveSectionFn } from "@/lib/sections.functions";
 import {
   CONSISTENCY_DIMENSIONS,
   CONSISTENCY_LABELS,
@@ -72,7 +73,15 @@ function PlatformsPage() {
       return save({ data: { id, adaptation: action } });
     },
     onSuccess: async (_data, action) => {
-      if (typeof action !== "string")
+      if (action === "adapt")
+        // Fresh AI output replaced these platforms — drop any stale local drafts
+        // so the new copy is visible instead of the old unsaved text.
+        setDrafts((prev) => {
+          const next = { ...prev };
+          for (const platform of selected) delete next[platform];
+          return next;
+        });
+      else if (typeof action !== "string")
         setDrafts((prev) => ({ ...prev, [action.platform]: undefined }));
       await client.invalidateQueries({ queryKey: ["platforms", id] });
       toast.success("Campaign updated");
@@ -80,6 +89,22 @@ function PlatformsPage() {
     onError: (error: Error) =>
       toast.error("Could not update campaign", { description: error.message }),
   });
+  const improveSection = useServerFn(improveSectionFn);
+  const improveSectionMutation = useMutation({
+    mutationFn: (args: { sectionType: string; instruction: string }) =>
+      improveSection({
+        data: { campaignId: id, sectionType: args.sectionType as never, instruction: args.instruction },
+      }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["campaign", id] });
+      toast.success("Section improved", {
+        description: "The previous version was saved to the section history.",
+      });
+    },
+    onError: (error: Error) =>
+      toast.error("Could not improve the section", { description: error.message }),
+  });
+  const SECTION_TARGETS = ["strategy", "ads", "social", "email", "video", "landing"];
   const improve = useServerFn(improveAdaptationFn);
   const improveMutation = useMutation({
     mutationFn: (args: { platform: PlatformId; instruction: string }) =>
