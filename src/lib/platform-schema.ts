@@ -8,36 +8,44 @@ import { z } from "zod";
 
 export const PLATFORMS = [
   "instagram",
+  "instagram_stories",
   "tiktok",
+  "youtube_shorts",
   "facebook",
   "linkedin",
-  "email",
   "landing",
+  "email",
 ] as const;
 export type PlatformId = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABELS: Record<PlatformId, string> = {
-  instagram: "Instagram",
+  instagram: "Instagram feed",
+  instagram_stories: "Instagram Stories",
   tiktok: "TikTok",
+  youtube_shorts: "YouTube Shorts",
   facebook: "Facebook",
   linkedin: "LinkedIn",
+  landing: "Website",
   email: "Email",
-  landing: "Landing page",
 };
 
 export const PLATFORM_BRIEFS: Record<PlatformId, string> = {
   instagram:
     "Visual-first feed/reel caption. Hook in the first line, 80-150 words, warm and aspirational, 3-6 relevant hashtags, one clear CTA.",
+  instagram_stories:
+    "Full-screen vertical Story (9:16), 3-5 frames. One short line per frame (max ~10 words), thumb-stopping visual direction per frame, interactive sticker idea (poll/question/link), final frame is the CTA. 2-4 hashtags max.",
   tiktok:
     "Native short-form video script. Spoken, casual, fast. Hook within 2 seconds, beat-by-beat lines with rough timings, 15-30 seconds, on-screen text cues, 3-5 hashtags.",
+  youtube_shorts:
+    "Vertical Short script (9:16), 15-45 seconds. Punchy spoken hook in the first 2 seconds, tight single idea, loop-friendly ending, on-screen text cues, title + 3 hashtags.",
   facebook:
     "Conversational feed post for a slightly older audience. 60-120 words, plain language, benefit-led, one link-style CTA. No hashtag spam (0-2 max).",
   linkedin:
     "Professional, credibility-led post. 100-200 words, outcome and value framing, no hype or emoji spam, first-person where natural, clear professional CTA.",
+  landing:
+    "Website/landing page copy: headline, subheadline, 3 benefit blocks with title + line, short social-proof or reassurance line, primary CTA and secondary CTA.",
   email:
     "Marketing email: subject line, preview text, greeting, 120-220 word body in short paragraphs, single primary CTA button label, sign-off.",
-  landing:
-    "Landing page copy: headline, subheadline, 3 benefit blocks with title + line, short social-proof or reassurance line, primary CTA and secondary CTA.",
 };
 
 export const platformAdaptationSchema = z.object({
@@ -187,9 +195,16 @@ export const comparisonSchema = z.object({
   kind: z.enum(["variation", "asset", "adaptation"]).default("variation"),
   leftId: z.string().default(""),
   rightId: z.string().default(""),
+  /** Optional third side for A/B/C comparisons. Empty when unused. */
+  thirdId: z.string().default(""),
   leftLabel: z.string().default(""),
   rightLabel: z.string().default(""),
-  winner: z.enum(["left", "right", "undecided"]).default("undecided"),
+  thirdLabel: z.string().default(""),
+  /**
+   * The owner's preferred side — a creative hypothesis only. SnapBrief never
+   * measures real performance, so no metric is stored or invented here.
+   */
+  winner: z.enum(["left", "right", "third", "undecided"]).default("undecided"),
   notes: z.string().default(""),
   createdAt: z.string().default(""),
   updatedAt: z.string().default(""),

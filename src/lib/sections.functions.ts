@@ -120,14 +120,19 @@ export const restoreSectionVersion = createServerFn({ method: "POST" })
     if (sectionError) throw new Error(sectionError.message);
     if (!section) throw new Error("This section no longer exists.");
 
-    await context.supabase.from("campaign_section_versions").insert({
-      campaign_id: data.campaignId,
-      user_id: context.userId,
-      section_type: version.section_type,
-      content: section.content as Json,
-      source: "restore",
-      note: "Snapshot before restoring an earlier version",
-    });
+    // Snapshot the version we are about to replace — if this fails we must NOT
+    // overwrite the current content, or it would be unrecoverable.
+    const { error: snapshotError } = await context.supabase
+      .from("campaign_section_versions")
+      .insert({
+        campaign_id: data.campaignId,
+        user_id: context.userId,
+        section_type: version.section_type,
+        content: section.content as Json,
+        source: "restore",
+        note: "Snapshot before restoring an earlier version",
+      });
+    if (snapshotError) throw new Error(snapshotError.message);
 
     const { error: updateError } = await context.supabase
       .from("campaign_sections")

@@ -10,7 +10,16 @@ import { z } from "zod";
  */
 
 const idInput = z.object({ id: z.string().uuid() });
-const platformEnum = z.enum(["instagram", "tiktok", "facebook", "linkedin", "email", "landing"]);
+const platformEnum = z.enum([
+  "instagram",
+  "instagram_stories",
+  "tiktok",
+  "youtube_shorts",
+  "facebook",
+  "linkedin",
+  "landing",
+  "email",
+]);
 
 /** Everything the platform/health/persona UI needs in one read. */
 export const getPlatformState = createServerFn({ method: "GET" })
@@ -49,6 +58,7 @@ export const getPlatformState = createServerFn({ method: "GET" })
       id: row.id,
       name: row.name,
       adaptations: adaptations.success ? adaptations.data.items : [],
+      adaptationsUpdatedAt: adaptations.success ? adaptations.data.updatedAt : "",
       consistency: consistency.success && consistency.data.updatedAt ? consistency.data : null,
       health: (items[0] ? healthSchema.safeParse(items[0]) : null)?.success
         ? (items[0] ?? null)
@@ -69,7 +79,7 @@ export const runPlatformAdaptations = createServerFn({ method: "POST" })
     z
       .object({
         id: z.string().uuid(),
-        platforms: z.array(platformEnum).min(1).max(6),
+        platforms: z.array(platformEnum).min(1).max(8),
         instruction: z.string().max(1000).optional(),
       })
       .parse(input),
@@ -261,7 +271,7 @@ export const runCampaignHealth = createServerFn({ method: "POST" })
     const { aiErrorMessage } = await import("./ai/generator.server");
 
     const { campaign, ctx } = await campaignContext(context.supabase, data.id, context.userId);
-    const [{ data: sections }, { data: assets }] = await Promise.all([
+    const [sectionsResult, assetsResult] = await Promise.all([
       context.supabase
         .from("campaign_sections")
         .select("section_type, content, is_demo")
@@ -273,8 +283,10 @@ export const runCampaignHealth = createServerFn({ method: "POST" })
         .eq("campaign_id", data.id)
         .eq("user_id", context.userId),
     ]);
+    if (sectionsResult.error) throw new Error(sectionsResult.error.message);
+    if (assetsResult.error) throw new Error(assetsResult.error.message);
 
-    const list = sections ?? [];
+    const list = sectionsResult.data ?? [];
     if (list.length === 0) throw new Error("Generate the campaign before running a health review.");
 
     const adaptations = platformAdaptationsSchema.safeParse(campaign.platform_adaptations);
@@ -286,8 +298,12 @@ export const runCampaignHealth = createServerFn({ method: "POST" })
           content: s.content,
           isDemo: s.is_demo,
         })),
-        assets: (assets ?? []).map((a) => ({ kind: a.kind, name: a.name, status: a.status })),
-        adaptations: adaptations.success ? adaptations.data.items.length : 0,
+        assets: (assetsResult.data ?? []).map((a) => ({
+          kind: a.kind,
+          name: a.name,
+          status: a.status,
+        })),
+        adaptations: adaptations.success ? adaptations.data.items : [],
         hasPlan: Boolean(campaign.production_plan),
       });
 
@@ -508,9 +524,11 @@ export const saveComparison = createServerFn({ method: "POST" })
         kind: z.enum(["variation", "asset", "adaptation"]).default("variation"),
         leftId: z.string().max(120),
         rightId: z.string().max(120),
+        thirdId: z.string().max(120).default(""),
         leftLabel: z.string().max(200).default(""),
         rightLabel: z.string().max(200).default(""),
-        winner: z.enum(["left", "right", "undecided"]).default("undecided"),
+        thirdLabel: z.string().max(200).default(""),
+        winner: z.enum(["left", "right", "third", "undecided"]).default("undecided"),
         notes: z.string().max(2000).default(""),
       })
       .parse(input),
@@ -538,8 +556,10 @@ export const saveComparison = createServerFn({ method: "POST" })
       kind: data.kind,
       leftId: data.leftId,
       rightId: data.rightId,
+      thirdId: data.thirdId,
       leftLabel: data.leftLabel,
       rightLabel: data.rightLabel,
+      thirdLabel: data.thirdLabel,
       winner: data.winner,
       notes: data.notes,
       createdAt: existing?.createdAt || now,

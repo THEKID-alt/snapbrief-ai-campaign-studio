@@ -12,6 +12,7 @@ import {
   runCampaignHealth,
   improveAdaptationFn,
 } from "@/lib/platform.functions";
+import { improveSectionFn } from "@/lib/sections.functions";
 import {
   CONSISTENCY_DIMENSIONS,
   CONSISTENCY_LABELS,
@@ -72,13 +73,38 @@ function PlatformsPage() {
       return save({ data: { id, adaptation: action } });
     },
     onSuccess: async (_data, action) => {
-      if (typeof action !== "string")
+      if (action === "adapt")
+        // Fresh AI output replaced these platforms — drop any stale local drafts
+        // so the new copy is visible instead of the old unsaved text.
+        setDrafts((prev) => {
+          const next = { ...prev };
+          for (const platform of selected) delete next[platform];
+          return next;
+        });
+      else if (typeof action !== "string")
         setDrafts((prev) => ({ ...prev, [action.platform]: undefined }));
       await client.invalidateQueries({ queryKey: ["platforms", id] });
       toast.success("Campaign updated");
     },
     onError: (error: Error) =>
       toast.error("Could not update campaign", { description: error.message }),
+  });
+  const SECTION_TARGETS = ["strategy", "ads", "social", "email", "video", "landing"] as const;
+  type SectionTarget = (typeof SECTION_TARGETS)[number];
+  const improveSection = useServerFn(improveSectionFn);
+  const improveSectionMutation = useMutation({
+    mutationFn: (args: { sectionType: SectionTarget; instruction: string }) =>
+      improveSection({
+        data: { campaignId: id, sectionType: args.sectionType, instruction: args.instruction },
+      }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["campaign", id] });
+      toast.success("Section improved", {
+        description: "The previous version was saved to the section history.",
+      });
+    },
+    onError: (error: Error) =>
+      toast.error("Could not improve the section", { description: error.message }),
   });
   const improve = useServerFn(improveAdaptationFn);
   const improveMutation = useMutation({
@@ -135,7 +161,20 @@ function PlatformsPage() {
               </div>
               <Button
                 disabled={!configured || selected.length === 0 || mutation.isPending}
-                onClick={() => mutation.mutate("adapt")}
+                onClick={() => {
+                  const existing = selected.filter((p) =>
+                    query.data.adaptations.some((item) => item.platform === p),
+                  );
+                  if (
+                    existing.length === 0 ||
+                    window.confirm(
+                      `Regenerating replaces the saved ${existing
+                        .map((p) => PLATFORM_LABELS[p])
+                        .join(", ")} adaptation${existing.length === 1 ? "" : "s"}. Continue?`,
+                    )
+                  )
+                    mutation.mutate("adapt");
+                }}
               >
                 Generate adaptations
               </Button>
@@ -149,6 +188,11 @@ function PlatformsPage() {
                 return (
                   <div key={item.platform} className="space-y-3 border-t border-border py-5">
                     <h3 className="font-semibold">{PLATFORM_LABELS[item.platform]}</h3>
+                    {item.notes && (
+                      <p className="text-sm text-muted-foreground">
+                        Platform changes: {item.notes}
+                      </p>
+                    )}
                     {(["headline", "body", "cta"] as const).map((key) => (
                       <div key={key}>
                         <label
@@ -211,10 +255,25 @@ function PlatformsPage() {
               >
                 Check consistency
               </Button>
+              {query.data.consistency &&
+                query.data.adaptationsUpdatedAt > query.data.consistency.updatedAt && (
+                  <p role="status" className="text-sm text-accent-foreground">
+                    Adaptations changed after this check — re-run it for a current result.
+                  </p>
+                )}
               {query.data.consistency && (
                 <>
                   <p>
                     {query.data.consistency.score}/100 · {query.data.consistency.summary}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Checked {query.data.consistency.platformsChecked.length} platforms (
+                    {query.data.consistency.platformsChecked
+                      .map((p) => PLATFORM_LABELS[p as PlatformId] ?? p)
+                      .join(", ")}
+                    )
+                    {query.data.consistency.updatedAt &&
+                      ` · ${new Date(query.data.consistency.updatedAt).toLocaleString()}`}
                   </p>
                   <dl className="grid gap-3 sm:grid-cols-3">
                     {CONSISTENCY_DIMENSIONS.map((key) => (
@@ -231,7 +290,7 @@ function PlatformsPage() {
                   ))}
                   {query.data.consistency.issues.map((issue, i) => (
                     <p key={i} className="text-sm">
-                      {issue.platform}: {issue.problem} {issue.fix}
+                      [{issue.severity}] {issue.platform}: {issue.problem} {issue.fix}
                     </p>
                   ))}
                 </>
@@ -239,6 +298,10 @@ function PlatformsPage() {
             </section>
             <section className="mt-8 space-y-4 border-t border-border pt-6">
               <h2 className="text-xl font-semibold">Campaign health</h2>
+              <p className="text-sm text-muted-foreground">
+                Scores and recommendations are creative hypotheses from the AI review — SnapBrief
+                does not measure real campaign performance.
+              </p>
               <Button
                 variant="outline"
                 disabled={!configured || mutation.isPending}
@@ -282,9 +345,26 @@ function PlatformsPage() {
                     </p>
                   ))}
                   {review.recommendations.map((r, j) => (
-                    <p key={j} className="text-sm text-muted-foreground">
-                      {r.title}: {r.detail}
-                    </p>
+                    <div key={j} className="space-y-1 text-sm text-muted-foreground">
+                      <p>
+                        [{r.priority}] {r.title}: {r.detail} (creative hypothesis)
+                      </p>
+                      {SECTION_TARGETS.includes(r.target as SectionTarget) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!configured || improveSectionMutation.isPending}
+                          onClick={() =>
+                            improveSectionMutation.mutate({
+                              sectionType: r.target as SectionTarget,
+                              instruction: `Health review recommendation: ${r.title}. ${r.detail}`,
+                            })
+                          }
+                        >
+                          Improve {r.target} section
+                        </Button>
+                      )}
+                    </div>
                   ))}
                 </div>
               ))}

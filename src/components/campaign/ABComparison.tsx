@@ -19,14 +19,16 @@ export function ABComparison({
   const client = useQueryClient();
   const [leftId, setLeft] = useState("");
   const [rightId, setRight] = useState("");
+  const [thirdId, setThird] = useState("");
   const [notes, setNotes] = useState("");
-  const [winner, setWinner] = useState<"left" | "right" | "undecided">("undecided");
+  const [winner, setWinner] = useState<"left" | "right" | "third" | "undecided">("undecided");
   const query = useQuery({
     queryKey: ["comparisons", campaignId],
     queryFn: () => fetch({ data: { id: campaignId } }),
   });
   const left = variations.find((v) => v.id === leftId);
   const right = variations.find((v) => v.id === rightId);
+  const third = variations.find((v) => v.id === thirdId);
   const mutation = useMutation({
     mutationFn: () =>
       save({
@@ -35,8 +37,10 @@ export function ABComparison({
           kind: "variation",
           leftId,
           rightId,
+          thirdId,
           leftLabel: left?.label ?? "",
           rightLabel: right?.label ?? "",
+          thirdLabel: third?.label ?? "",
           winner,
           notes,
         },

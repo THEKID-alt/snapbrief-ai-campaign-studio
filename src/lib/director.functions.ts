@@ -106,7 +106,12 @@ export const runPersona = createServerFn({ method: "POST" })
       const value = await buildPersona(ctx);
       const { error } = await context.supabase
         .from("campaigns")
-        .update({ persona: value as unknown as Json })
+        .update({
+          persona: value as unknown as Json,
+          // Keep the AI original as the restore baseline for the persona editor.
+          persona_ai: value as unknown as Json,
+          persona_edited_at: null,
+        })
         .eq("id", data.id)
         .eq("user_id", context.userId);
       if (error) throw new Error(error.message);

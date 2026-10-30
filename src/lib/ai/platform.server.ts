@@ -178,7 +178,7 @@ export async function reviewHealth(
   args: {
     sections: Array<{ type: string; content: unknown; isDemo: boolean }>;
     assets: Array<{ kind: string; name: string; status: string }>;
-    adaptations: number;
+    adaptations: PlatformAdaptation[];
     hasPlan: boolean;
   },
 ): Promise<{ health: z.infer<typeof healthSchema>; model: string }> {
@@ -193,12 +193,13 @@ export async function reviewHealth(
         "`warnings` lists factual risks: unsupported claims, missing product truth, contradictions, placeholder or demo-looking content, missing assets. Empty array when there are none.",
         "`recommendations[].target` should name a campaign section when it applies (strategy, ads, social, email, video, landing) — otherwise leave it empty.",
         "Never estimate performance, conversion rates, reach or any metric you cannot measure. Judge only the content in front of you.",
+        "Recommendations are creative hypotheses to try, not measured results.",
         "",
         contextBlock(ctx),
         "",
         `Sections: ${JSON.stringify(args.sections).slice(0, 14000)}`,
         `Media assets: ${JSON.stringify(args.assets)}`,
-        `Platform adaptations stored: ${args.adaptations}`,
+        `Platform adaptations: ${JSON.stringify(args.adaptations).slice(0, 8000)}`,
         `Production plan present: ${args.hasPlan ? "yes" : "no"}`,
         "",
         `Return JSON with exactly this shape: ${HEALTH_SHAPE}`,
