@@ -298,6 +298,10 @@ function PlatformsPage() {
             </section>
             <section className="mt-8 space-y-4 border-t border-border pt-6">
               <h2 className="text-xl font-semibold">Campaign health</h2>
+              <p className="text-sm text-muted-foreground">
+                Scores and recommendations are creative hypotheses from the AI review — SnapBrief
+                does not measure real campaign performance.
+              </p>
               <Button
                 variant="outline"
                 disabled={!configured || mutation.isPending}
@@ -341,9 +345,26 @@ function PlatformsPage() {
                     </p>
                   ))}
                   {review.recommendations.map((r, j) => (
-                    <p key={j} className="text-sm text-muted-foreground">
-                      {r.title}: {r.detail}
-                    </p>
+                    <div key={j} className="space-y-1 text-sm text-muted-foreground">
+                      <p>
+                        [{r.priority}] {r.title}: {r.detail} (creative hypothesis)
+                      </p>
+                      {SECTION_TARGETS.includes(r.target as SectionTarget) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!configured || improveSectionMutation.isPending}
+                          onClick={() =>
+                            improveSectionMutation.mutate({
+                              sectionType: r.target as SectionTarget,
+                              instruction: `Health review recommendation: ${r.title}. ${r.detail}`,
+                            })
+                          }
+                        >
+                          Improve {r.target} section
+                        </Button>
+                      )}
+                    </div>
                   ))}
                 </div>
               ))}
