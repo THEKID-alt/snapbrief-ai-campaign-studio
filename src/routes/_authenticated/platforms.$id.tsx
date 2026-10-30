@@ -89,11 +89,13 @@ function PlatformsPage() {
     onError: (error: Error) =>
       toast.error("Could not update campaign", { description: error.message }),
   });
+  const SECTION_TARGETS = ["strategy", "ads", "social", "email", "video", "landing"] as const;
+  type SectionTarget = (typeof SECTION_TARGETS)[number];
   const improveSection = useServerFn(improveSectionFn);
   const improveSectionMutation = useMutation({
-    mutationFn: (args: { sectionType: string; instruction: string }) =>
+    mutationFn: (args: { sectionType: SectionTarget; instruction: string }) =>
       improveSection({
-        data: { campaignId: id, sectionType: args.sectionType as never, instruction: args.instruction },
+        data: { campaignId: id, sectionType: args.sectionType, instruction: args.instruction },
       }),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["campaign", id] });
@@ -104,7 +106,6 @@ function PlatformsPage() {
     onError: (error: Error) =>
       toast.error("Could not improve the section", { description: error.message }),
   });
-  const SECTION_TARGETS = ["strategy", "ads", "social", "email", "video", "landing"];
   const improve = useServerFn(improveAdaptationFn);
   const improveMutation = useMutation({
     mutationFn: (args: { platform: PlatformId; instruction: string }) =>
