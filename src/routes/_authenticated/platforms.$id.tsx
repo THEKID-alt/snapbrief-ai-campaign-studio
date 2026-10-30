@@ -161,7 +161,20 @@ function PlatformsPage() {
               </div>
               <Button
                 disabled={!configured || selected.length === 0 || mutation.isPending}
-                onClick={() => mutation.mutate("adapt")}
+                onClick={() => {
+                  const existing = selected.filter((p) =>
+                    query.data.adaptations.some((item) => item.platform === p),
+                  );
+                  if (
+                    existing.length === 0 ||
+                    window.confirm(
+                      `Regenerating replaces the saved ${existing
+                        .map((p) => PLATFORM_LABELS[p])
+                        .join(", ")} adaptation${existing.length === 1 ? "" : "s"}. Continue?`,
+                    )
+                  )
+                    mutation.mutate("adapt");
+                }}
               >
                 Generate adaptations
               </Button>
@@ -175,6 +188,11 @@ function PlatformsPage() {
                 return (
                   <div key={item.platform} className="space-y-3 border-t border-border py-5">
                     <h3 className="font-semibold">{PLATFORM_LABELS[item.platform]}</h3>
+                    {item.notes && (
+                      <p className="text-sm text-muted-foreground">
+                        Platform changes: {item.notes}
+                      </p>
+                    )}
                     {(["headline", "body", "cta"] as const).map((key) => (
                       <div key={key}>
                         <label
