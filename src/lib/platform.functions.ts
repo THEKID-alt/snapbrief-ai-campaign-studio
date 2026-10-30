@@ -10,7 +10,16 @@ import { z } from "zod";
  */
 
 const idInput = z.object({ id: z.string().uuid() });
-const platformEnum = z.enum(["instagram", "tiktok", "facebook", "linkedin", "email", "landing"]);
+const platformEnum = z.enum([
+  "instagram",
+  "instagram_stories",
+  "tiktok",
+  "youtube_shorts",
+  "facebook",
+  "linkedin",
+  "landing",
+  "email",
+]);
 
 /** Everything the platform/health/persona UI needs in one read. */
 export const getPlatformState = createServerFn({ method: "GET" })
@@ -49,6 +58,7 @@ export const getPlatformState = createServerFn({ method: "GET" })
       id: row.id,
       name: row.name,
       adaptations: adaptations.success ? adaptations.data.items : [],
+      adaptationsUpdatedAt: adaptations.success ? adaptations.data.updatedAt : "",
       consistency: consistency.success && consistency.data.updatedAt ? consistency.data : null,
       health: (items[0] ? healthSchema.safeParse(items[0]) : null)?.success
         ? (items[0] ?? null)
@@ -69,7 +79,7 @@ export const runPlatformAdaptations = createServerFn({ method: "POST" })
     z
       .object({
         id: z.string().uuid(),
-        platforms: z.array(platformEnum).min(1).max(6),
+        platforms: z.array(platformEnum).min(1).max(8),
         instruction: z.string().max(1000).optional(),
       })
       .parse(input),
