@@ -12,3 +12,4 @@
 - Keep campaign sub-navigation backed by real leaf routes, and comparisons persisted through authenticated server functions; links must never target unfinished placeholders.
 - Campaign child writes must verify both the authenticated owner and the parent campaign, with matching restrictive database policies; checking only a child user_id allows cross-campaign associations.
 - Preserve section drafts across query refetches and clear only explicitly saved or discarded drafts; refetch timestamps are not edit ownership.
+- Share strict comparison write validation and pure history-update logic between UI and server; keep legacy reads tolerant of missing C fields to preserve historical A/B records.

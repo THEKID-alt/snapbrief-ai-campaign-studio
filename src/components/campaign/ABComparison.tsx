@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { comparisonInputSchema } from "@/lib/comparison";
 import { deleteComparison, listComparisons, saveComparison } from "@/lib/platform.functions";
 import type { Variation } from "@/lib/production-schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +30,20 @@ export function ABComparison({
   const left = variations.find((v) => v.id === leftId);
   const right = variations.find((v) => v.id === rightId);
   const third = variations.find((v) => v.id === thirdId);
+  const validation = comparisonInputSchema.safeParse({
+    id: campaignId,
+    leftId,
+    rightId,
+    thirdId,
+    winner,
+    notes,
+  });
+  const canSave = validation.success && Boolean(left && right) && (!thirdId || Boolean(third));
+  const sides = [
+    { key: "left", label: "Variation A", id: leftId, item: left, select: setLeft },
+    { key: "right", label: "Variation B", id: rightId, item: right, select: setRight },
+    { key: "third", label: "Variation C (optional)", id: thirdId, item: third, select: setThird },
+  ] as const;
   const mutation = useMutation({
     mutationFn: () =>
       save({
@@ -64,52 +79,74 @@ export function ABComparison({
   });
   return (
     <section className="mt-8 space-y-4 border-t border-border pt-6">
-      <h2 className="text-xl font-semibold">A/B comparison</h2>
+      <h2 className="text-xl font-semibold">A/B/C comparison</h2>
+      <p className="text-sm text-muted-foreground">
+        Preference is a creative hypothesis, not a measured result. No performance is measured in
+        this comparison.
+      </p>
       {variations.length < 2 ? (
         <p className="text-sm text-muted-foreground">No pair of variations available.</p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {(["left", "right"] as const).map((side) => (
-              <div key={side} className="space-y-3">
-                <label className="text-sm font-medium" htmlFor={`compare-${side}`}>
-                  {side === "left" ? "Variation A" : "Variation B"}
+          <div className="grid gap-4 md:grid-cols-3">
+            {sides.map((side) => (
+              <div key={side.key} className="min-w-0 space-y-3">
+                <label className="text-sm font-medium" htmlFor={`compare-${side.key}`}>
+                  {side.label}
                 </label>
                 <select
-                  id={`compare-${side}`}
+                  id={`compare-${side.key}`}
                   className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  value={side === "left" ? leftId : rightId}
-                  onChange={(e) => (side === "left" ? setLeft : setRight)(e.target.value)}
+                  value={side.id}
+                  disabled={mutation.isPending}
+                  onChange={(e) => {
+                    side.select(e.target.value);
+                    if (!e.target.value && winner === side.key) setWinner("undecided");
+                  }}
                 >
-                  <option value="">Choose variation</option>
+                  <option value="">
+                    {side.key === "third" ? "None — A/B only" : "Choose variation"}
+                  </option>
                   {variations.map((v) => (
-                    <option key={v.id} value={v.id}>
+                    <option
+                      key={v.id}
+                      value={v.id}
+                      disabled={sides.some((other) => other.key !== side.key && other.id === v.id)}
+                    >
                       {v.label}
                     </option>
                   ))}
                 </select>
-                {(side === "left" ? left : right) && (
+                {side.item && (
                   <div className="space-y-2 break-words text-sm">
-                    <p className="font-semibold">{(side === "left" ? left : right)?.headline}</p>
-                    <p>{(side === "left" ? left : right)?.hook}</p>
-                    <p className="whitespace-pre-wrap">
-                      {(side === "left" ? left : right)?.primaryText}
-                    </p>
-                    <p>{(side === "left" ? left : right)?.cta}</p>
+                    <p className="font-semibold">{side.item.headline}</p>
+                    <p>{side.item.hook}</p>
+                    <p className="whitespace-pre-wrap">{side.item.primaryText}</p>
+                    <p>{side.item.cta}</p>
                   </div>
                 )}
               </div>
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            {(["undecided", "left", "right"] as const).map((v) => (
+            {(["undecided", "left", "right", "third"] as const).map((v) => (
               <Button
                 key={v}
                 variant={winner === v ? "secondary" : "outline"}
                 aria-pressed={winner === v}
+                disabled={
+                  mutation.isPending ||
+                  (v !== "undecided" && !sides.find((side) => side.key === v)?.item)
+                }
                 onClick={() => setWinner(v)}
               >
-                {v === "undecided" ? "Undecided" : v === "left" ? "Prefer A" : "Prefer B"}
+                {v === "undecided"
+                  ? "Undecided"
+                  : v === "left"
+                    ? "Prefer A"
+                    : v === "right"
+                      ? "Prefer B"
+                      : "Prefer C"}
               </Button>
             ))}
           </div>
@@ -117,35 +154,54 @@ export function ABComparison({
             aria-label="Comparison notes"
             maxLength={2000}
             value={notes}
+            disabled={mutation.isPending}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Your comparison notes"
           />
           <Button
             onClick={() => mutation.mutate()}
-            disabled={!left || !right || leftId === rightId || mutation.isPending}
+            disabled={!canSave || mutation.isPending || query.isError || query.isPending}
           >
-            Save comparison
+            {mutation.isPending ? "Saving…" : "Save comparison"}
           </Button>
+          {leftId && rightId && !validation.success && (
+            <p role="alert" className="text-sm text-destructive">
+              {validation.error.issues[0]?.message}
+            </p>
+          )}
+          {mutation.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {mutation.error.message}
+            </p>
+          )}
         </>
       )}
       {query.isError && (
-        <p role="alert" className="text-sm text-destructive">
+        <div role="alert" className="text-sm text-destructive">
           Saved comparisons could not load.
-        </p>
+          <Button variant="ghost" size="sm" onClick={() => query.refetch()}>
+            Retry
+          </Button>
+        </div>
       )}
       {query.data?.map((c) => (
         <div
           key={c.id}
           className="flex items-start justify-between gap-3 border-t border-border py-3 text-sm"
         >
-          <div>
+          <div className="min-w-0 break-words">
             <p className="font-medium">
-              {c.leftLabel} / {c.rightLabel} ·{" "}
+              {c.leftLabel || "Variation A"} / {c.rightLabel || "Variation B"}
+              {c.thirdId ? ` / ${c.thirdLabel || "Variation C"}` : ""} ·{" "}
               {c.winner === "undecided"
                 ? "Undecided"
                 : c.winner === "left"
                   ? "Preferred: A"
-                  : "Preferred: B"}
+                  : c.winner === "right"
+                    ? "Preferred: B"
+                    : c.thirdId
+                      ? "Preferred: C"
+                      : "Undecided"}
             </p>
             <p className="whitespace-pre-wrap break-words text-muted-foreground">{c.notes}</p>
           </div>
