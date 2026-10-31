@@ -2,6 +2,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { comparisonInputSchema } from "./comparison";
+import { platformIdSchema } from "./platform-schema";
 
 /**
  * Platform adaptation, cross-platform consistency, campaign health history,
@@ -10,16 +12,7 @@ import { z } from "zod";
  */
 
 const idInput = z.object({ id: z.string().uuid() });
-const platformEnum = z.enum([
-  "instagram",
-  "instagram_stories",
-  "tiktok",
-  "youtube_shorts",
-  "facebook",
-  "linkedin",
-  "landing",
-  "email",
-]);
+const platformEnum = platformIdSchema;
 
 /** Everything the platform/health/persona UI needs in one read. */
 export const getPlatformState = createServerFn({ method: "GET" })
@@ -509,68 +502,31 @@ export const listComparisons = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    const parsed = comparisonsSchema.safeParse(row?.comparisons);
-    return parsed.success ? parsed.data.items : [];
+    if (!row) throw new Error("Campaign not found");
+    return comparisonsSchema.parse(row.comparisons ?? { items: [] }).items;
   });
 
 /** Creates or updates a comparison (winner + notes) against the campaign. */
 export const saveComparison = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z
-      .object({
-        id: z.string().uuid(),
-        comparisonId: z.string().max(60).optional(),
-        kind: z.enum(["variation", "asset", "adaptation"]).default("variation"),
-        leftId: z.string().max(120),
-        rightId: z.string().max(120),
-        thirdId: z.string().max(120).default(""),
-        leftLabel: z.string().max(200).default(""),
-        rightLabel: z.string().max(200).default(""),
-        thirdLabel: z.string().max(200).default(""),
-        winner: z.enum(["left", "right", "third", "undecided"]).default("undecided"),
-        notes: z.string().max(2000).default(""),
-      })
-      .parse(input),
-  )
+  .inputValidator((input: unknown) => comparisonInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { comparisonsSchema, comparisonSchema } = await import("./platform-schema");
+    const { buildComparisonSave, resolveComparisonVariations } = await import("./comparison");
+    const { variationsSchema } = await import("./production-schema");
     const { data: row, error: loadError } = await context.supabase
       .from("campaigns")
-      .select("comparisons")
+      .select("comparisons, variations")
       .eq("id", data.id)
       .eq("user_id", context.userId)
       .maybeSingle();
     if (loadError) throw new Error(loadError.message);
     if (!row) throw new Error("Campaign not found");
 
-    const parsed = comparisonsSchema.safeParse(row.comparisons);
-    const items = parsed.success ? parsed.data.items : [];
+    const input = data.kind === "variation"
+      ? resolveComparisonVariations(data, variationsSchema.parse(row.variations).items)
+      : data;
     const now = new Date().toISOString();
-    const existing = data.comparisonId
-      ? items.find((item) => item.id === data.comparisonId)
-      : undefined;
-
-    const record = comparisonSchema.parse({
-      id: existing?.id ?? `cmp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      kind: data.kind,
-      leftId: data.leftId,
-      rightId: data.rightId,
-      thirdId: data.thirdId,
-      leftLabel: data.leftLabel,
-      rightLabel: data.rightLabel,
-      thirdLabel: data.thirdLabel,
-      winner: data.winner,
-      notes: data.notes,
-      createdAt: existing?.createdAt || now,
-      updatedAt: now,
-    });
-
-    const value = comparisonsSchema.parse({
-      items: existing
-        ? items.map((item) => (item.id === existing.id ? record : item))
-        : [record, ...items].slice(0, 40),
-    });
+    const value = buildComparisonSave(row.comparisons, input, `cmp_${crypto.randomUUID()}`, now);
     const { error } = await context.supabase
       .from("campaigns")
       .update({ comparisons: value as unknown as Json })
@@ -594,9 +550,10 @@ export const deleteComparison = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (loadError) throw new Error(loadError.message);
-    const parsed = comparisonsSchema.safeParse(row?.comparisons);
+    if (!row) throw new Error("Campaign not found");
+    const parsed = comparisonsSchema.parse(row.comparisons ?? { items: [] });
     const value = comparisonsSchema.parse({
-      items: (parsed.success ? parsed.data.items : []).filter(
+      items: parsed.items.filter(
         (item) => item.id !== data.comparisonId,
       ),
     });

@@ -17,6 +17,7 @@ export const PLATFORMS = [
   "email",
 ] as const;
 export type PlatformId = (typeof PLATFORMS)[number];
+export const platformIdSchema = z.enum(PLATFORMS);
 
 export const PLATFORM_LABELS: Record<PlatformId, string> = {
   instagram: "Instagram feed",
@@ -49,7 +50,7 @@ export const PLATFORM_BRIEFS: Record<PlatformId, string> = {
 };
 
 export const platformAdaptationSchema = z.object({
-  platform: z.enum(PLATFORMS),
+  platform: platformIdSchema,
   format: z.string().default(""),
   tone: z.string().default(""),
   headline: z.string().default(""),
