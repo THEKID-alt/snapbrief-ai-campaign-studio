@@ -522,9 +522,10 @@ export const saveComparison = createServerFn({ method: "POST" })
     if (loadError) throw new Error(loadError.message);
     if (!row) throw new Error("Campaign not found");
 
-    const input = data.kind === "variation"
-      ? resolveComparisonVariations(data, variationsSchema.parse(row.variations).items)
-      : data;
+    const input =
+      data.kind === "variation"
+        ? resolveComparisonVariations(data, variationsSchema.parse(row.variations).items)
+        : data;
     const now = new Date().toISOString();
     const value = buildComparisonSave(row.comparisons, input, `cmp_${crypto.randomUUID()}`, now);
     const { error } = await context.supabase
@@ -553,9 +554,7 @@ export const deleteComparison = createServerFn({ method: "POST" })
     if (!row) throw new Error("Campaign not found");
     const parsed = comparisonsSchema.parse(row.comparisons ?? { items: [] });
     const value = comparisonsSchema.parse({
-      items: parsed.items.filter(
-        (item) => item.id !== data.comparisonId,
-      ),
+      items: parsed.items.filter((item) => item.id !== data.comparisonId),
     });
     const { error } = await context.supabase
       .from("campaigns")

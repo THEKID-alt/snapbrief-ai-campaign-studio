@@ -30,7 +30,14 @@ export function ABComparison({
   const left = variations.find((v) => v.id === leftId);
   const right = variations.find((v) => v.id === rightId);
   const third = variations.find((v) => v.id === thirdId);
-  const validation = comparisonInputSchema.safeParse({ id: campaignId, leftId, rightId, thirdId, winner, notes });
+  const validation = comparisonInputSchema.safeParse({
+    id: campaignId,
+    leftId,
+    rightId,
+    thirdId,
+    winner,
+    notes,
+  });
   const canSave = validation.success && Boolean(left && right) && (!thirdId || Boolean(third));
   const sides = [
     { key: "left", label: "Variation A", id: leftId, item: left, select: setLeft },
@@ -73,7 +80,10 @@ export function ABComparison({
   return (
     <section className="mt-8 space-y-4 border-t border-border pt-6">
       <h2 className="text-xl font-semibold">A/B/C comparison</h2>
-      <p className="text-sm text-muted-foreground">Preference is a creative hypothesis, not a measured result. No performance is measured in this comparison.</p>
+      <p className="text-sm text-muted-foreground">
+        Preference is a creative hypothesis, not a measured result. No performance is measured in
+        this comparison.
+      </p>
       {variations.length < 2 ? (
         <p className="text-sm text-muted-foreground">No pair of variations available.</p>
       ) : (
@@ -94,9 +104,15 @@ export function ABComparison({
                     if (!e.target.value && winner === side.key) setWinner("undecided");
                   }}
                 >
-                  <option value="">{side.key === "third" ? "None — A/B only" : "Choose variation"}</option>
+                  <option value="">
+                    {side.key === "third" ? "None — A/B only" : "Choose variation"}
+                  </option>
                   {variations.map((v) => (
-                    <option key={v.id} value={v.id} disabled={sides.some((other) => other.key !== side.key && other.id === v.id)}>
+                    <option
+                      key={v.id}
+                      value={v.id}
+                      disabled={sides.some((other) => other.key !== side.key && other.id === v.id)}
+                    >
                       {v.label}
                     </option>
                   ))}
@@ -118,10 +134,19 @@ export function ABComparison({
                 key={v}
                 variant={winner === v ? "secondary" : "outline"}
                 aria-pressed={winner === v}
-                disabled={mutation.isPending || (v !== "undecided" && !sides.find((side) => side.key === v)?.item)}
+                disabled={
+                  mutation.isPending ||
+                  (v !== "undecided" && !sides.find((side) => side.key === v)?.item)
+                }
                 onClick={() => setWinner(v)}
               >
-                {v === "undecided" ? "Undecided" : v === "left" ? "Prefer A" : v === "right" ? "Prefer B" : "Prefer C"}
+                {v === "undecided"
+                  ? "Undecided"
+                  : v === "left"
+                    ? "Prefer A"
+                    : v === "right"
+                      ? "Prefer B"
+                      : "Prefer C"}
               </Button>
             ))}
           </div>
@@ -140,15 +165,23 @@ export function ABComparison({
             {mutation.isPending ? "Saving…" : "Save comparison"}
           </Button>
           {leftId && rightId && !validation.success && (
-            <p role="alert" className="text-sm text-destructive">{validation.error.issues[0]?.message}</p>
+            <p role="alert" className="text-sm text-destructive">
+              {validation.error.issues[0]?.message}
+            </p>
           )}
-          {mutation.isError && <p role="alert" className="text-sm text-destructive">{mutation.error.message}</p>}
+          {mutation.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {mutation.error.message}
+            </p>
+          )}
         </>
       )}
       {query.isError && (
         <div role="alert" className="text-sm text-destructive">
           Saved comparisons could not load.
-          <Button variant="ghost" size="sm" onClick={() => query.refetch()}>Retry</Button>
+          <Button variant="ghost" size="sm" onClick={() => query.refetch()}>
+            Retry
+          </Button>
         </div>
       )}
       {query.data?.map((c) => (
@@ -158,12 +191,17 @@ export function ABComparison({
         >
           <div className="min-w-0 break-words">
             <p className="font-medium">
-              {c.leftLabel || "Variation A"} / {c.rightLabel || "Variation B"}{c.thirdId ? ` / ${c.thirdLabel || "Variation C"}` : ""} ·{" "}
+              {c.leftLabel || "Variation A"} / {c.rightLabel || "Variation B"}
+              {c.thirdId ? ` / ${c.thirdLabel || "Variation C"}` : ""} ·{" "}
               {c.winner === "undecided"
                 ? "Undecided"
                 : c.winner === "left"
                   ? "Preferred: A"
-                  : c.winner === "right" ? "Preferred: B" : c.thirdId ? "Preferred: C" : "Undecided"}
+                  : c.winner === "right"
+                    ? "Preferred: B"
+                    : c.thirdId
+                      ? "Preferred: C"
+                      : "Undecided"}
             </p>
             <p className="whitespace-pre-wrap break-words text-muted-foreground">{c.notes}</p>
           </div>

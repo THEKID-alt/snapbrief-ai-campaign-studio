@@ -1,8 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PLATFORMS, PLATFORM_BRIEFS, platformIdSchema, platformAdaptationSchema } from "./platform-schema";
+import {
+  PLATFORMS,
+  PLATFORM_BRIEFS,
+  platformIdSchema,
+  platformAdaptationSchema,
+} from "./platform-schema";
 
-const required = ["instagram", "instagram_stories", "tiktok", "youtube_shorts", "facebook", "linkedin", "landing", "email"];
+const required = [
+  "instagram",
+  "instagram_stories",
+  "tiktok",
+  "youtube_shorts",
+  "facebook",
+  "linkedin",
+  "landing",
+  "email",
+];
 
 test("platform registry includes exactly the eight required formats", () => {
   assert.deepEqual([...PLATFORMS], required);
