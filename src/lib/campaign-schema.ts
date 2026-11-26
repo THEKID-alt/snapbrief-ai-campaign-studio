@@ -51,6 +51,7 @@ export const BRAND_TONES = [
 
 export const productSchema = z.object({
   name: z.string().min(2, "Product name is required").max(120),
+  brandName: z.string().max(120).default(""),
   description: z.string().min(20, "Add at least a sentence or two").max(4000),
   category: z.string().max(120).default(""),
   price: z.string().max(60).default(""),
@@ -174,6 +175,8 @@ export const sectionSchemas = {
 } satisfies Record<SectionType, z.ZodTypeAny>;
 
 export type StrategyContent = z.infer<typeof strategySchema>;
+export type AdVariation = z.infer<typeof adVariationSchema>;
+export type SocialPost = z.infer<typeof socialPostSchema>;
 export type AdsContent = z.infer<typeof adsSchema>;
 export type SocialContent = z.infer<typeof socialSchema>;
 export type EmailContent = z.infer<typeof emailSchema>;
@@ -227,12 +230,14 @@ export type CampaignDetail = {
 };
 
 export const emptyBrief = (defaults?: {
+  brandName?: string | null;
   brandTone?: string | null;
   targetAudience?: string | null;
 }): CampaignBrief => ({
   name: "",
   product: {
     name: "",
+    brandName: defaults?.brandName ?? "",
     description: "",
     category: "",
     price: "",

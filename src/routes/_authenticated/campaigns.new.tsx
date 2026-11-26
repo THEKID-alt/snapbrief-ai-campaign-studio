@@ -16,12 +16,13 @@ import {
   createCampaign,
   generateCampaignContent,
 } from "@/lib/campaigns.functions";
+import { getProviderStatus } from "@/lib/director.functions";
 import { getProfile } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Save, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -55,27 +56,33 @@ function NewCampaign() {
   const [images, setImages] = useState<UploadedImage[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [imagesAttached, setImagesAttached] = useState(false);
 
   const fetchProfile = useServerFn(getProfile);
+  const fetchProviders = useServerFn(getProviderStatus);
   const create = useServerFn(createCampaign);
   const attach = useServerFn(attachCampaignImages);
   const generate = useServerFn(generateCampaignContent);
 
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: () => fetchProfile({}) });
+  const providerQuery = useQuery({ queryKey: ["providers"], queryFn: () => fetchProviders({}) });
+  const aiProvider = providerQuery.data?.find((p) => p.id === "gemini");
+  const aiConfigured = aiProvider?.configured ?? true;
 
   // Prefill brand defaults once the profile loads.
   useEffect(() => {
     const profile = profileQuery.data;
     if (!profile) return;
     setBrief((prev) =>
-      prev.product.brandTone || prev.product.targetAudience
+      prev.product.brandName || prev.product.brandTone || prev.product.targetAudience
         ? prev
         : {
             ...prev,
             product: {
               ...prev.product,
+              brandName: profile.brand_name ?? "",
               brandTone: profile.default_brand_tone ?? "",
               targetAudience: profile.default_target_audience ?? "",
             },
@@ -104,32 +111,53 @@ function NewCampaign() {
     return Object.keys(next).length === 0;
   };
 
-  const handleGenerate = async () => {
+  const persistDraftCampaign = async (): Promise<string | null> => {
     const name = brief.name.trim() || brief.product.name.trim();
     const parsed = campaignBriefSchema.safeParse({ ...brief, name });
     if (!parsed.success) {
       toast.error("Some details are missing", { description: parsed.error.issues[0]?.message });
-      return;
+      return null;
     }
+    const id = createdId ?? (await create({ data: { brief: parsed.data } })).id;
+    setCreatedId(id);
+    if (images.length && !imagesAttached) {
+      await attach({
+        data: {
+          campaignId: id,
+          images: images.map(({ storage_path, file_name, content_type, size_bytes }) => ({
+            storage_path,
+            file_name,
+            content_type,
+            size_bytes,
+          })),
+        },
+      });
+      setImagesAttached(true);
+    }
+    return id;
+  };
 
+  const handleSaveDraft = async () => {
+    setSavingDraft(true);
+    try {
+      const id = await persistDraftCampaign();
+      if (!id) return;
+      toast.success("Campaign draft saved", {
+        description: "You can generate or finish it anytime from your workspace.",
+      });
+      await navigate({ to: "/campaigns/$id", params: { id } });
+    } catch (error) {
+      toast.error("Could not save draft", { description: (error as Error).message });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleGenerate = async () => {
     setBusy(true);
     try {
-      const id = createdId ?? (await create({ data: { brief: parsed.data } })).id;
-      setCreatedId(id);
-      if (images.length && !imagesAttached) {
-        await attach({
-          data: {
-            campaignId: id,
-            images: images.map(({ storage_path, file_name, content_type, size_bytes }) => ({
-              storage_path,
-              file_name,
-              content_type,
-              size_bytes,
-            })),
-          },
-        });
-        setImagesAttached(true);
-      }
+      const id = await persistDraftCampaign();
+      if (!id) return;
       const result = await generate({ data: { id } });
       toast.success("Campaign generated", {
         description: result.isDemo ? "Demo content — connect AI to generate live copy." : undefined,
@@ -173,15 +201,25 @@ function NewCampaign() {
         <div className="card-surface mt-6 space-y-5 p-6">
           {step === 0 && (
             <>
-              <TextField
-                label="Product or service name"
-                id="product-name"
-                required
-                value={brief.product.name}
-                onChange={setProduct("name")}
-                error={errors["productName"]}
-                placeholder="Aurora Sleep Tea"
-              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                  label="Product or service name"
+                  id="product-name"
+                  required
+                  value={brief.product.name}
+                  onChange={setProduct("name")}
+                  error={errors["productName"]}
+                  placeholder="Aurora Sleep Tea"
+                />
+                <TextField
+                  label="Brand name"
+                  id="brand-name"
+                  value={brief.product.brandName}
+                  onChange={setProduct("brandName")}
+                  placeholder="Aurora Botanicals"
+                  hint="Prefilled from your Brand Kit when available."
+                />
+              </div>
               <TextAreaField
                 label="What is it?"
                 id="product-description"
@@ -221,6 +259,13 @@ function NewCampaign() {
                 rows={3}
                 value={brief.product.features}
                 onChange={setProduct("features")}
+              />
+              <TextField
+                label="Main selling point"
+                id="selling-point"
+                value={brief.product.sellingPoint}
+                onChange={setProduct("sellingPoint")}
+                placeholder="Organic chamomile & tart cherry blend with zero melatonin grogginess"
               />
               <TextField
                 label="Who is it for?"
@@ -364,12 +409,32 @@ function NewCampaign() {
               />
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <Summary label="Product" value={brief.product.name} />
+                <Summary label="Brand" value={brief.product.brandName || "—"} />
                 <Summary label="Objective" value={brief.objective.primary} />
                 <Summary label="Style" value={brief.style.preset} />
                 <Summary label="Brand tone" value={brief.product.brandTone || "—"} />
                 <Summary label="Audience" value={brief.product.targetAudience} />
                 <Summary label="Images" value={`${images.length} uploaded`} />
               </dl>
+              {providerQuery.isSuccess && !aiConfigured && (
+                <div
+                  role="status"
+                  className="flex items-start gap-3 rounded-xl border border-accent/50 bg-accent/10 p-4 text-sm"
+                >
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent-foreground" />
+                  <p className="text-foreground/90">
+                    <span className="font-semibold">Live AI is not configured.</span> Generating now
+                    will fill the campaign with clearly labelled demo data derived from your brief.
+                    Add <code className="font-mono text-xs">LOVABLE_API_KEY</code> or{" "}
+                    <code className="font-mono text-xs">GEMINI_API_KEY</code> in Project Settings →
+                    Secrets, or check{" "}
+                    <Link to="/providers" className="underline">
+                      AI providers
+                    </Link>
+                    .
+                  </p>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -379,7 +444,7 @@ function NewCampaign() {
             type="button"
             variant="ghost"
             onClick={() => (step === 0 ? navigate({ to: "/dashboard" }) : setStep((s) => s - 1))}
-            disabled={busy}
+            disabled={busy || savingDraft}
           >
             <ArrowLeft className="size-4" /> {step === 0 ? "Cancel" : "Back"}
           </Button>
@@ -394,10 +459,34 @@ function NewCampaign() {
               Continue <ArrowRight className="size-4" />
             </Button>
           ) : (
-            <Button type="button" size="lg" onClick={handleGenerate} disabled={busy}>
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-              {busy ? "Generating campaign…" : "Generate campaign"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSaveDraft}
+                disabled={busy || savingDraft}
+              >
+                {savingDraft ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Save className="size-4" />
+                )}
+                Save draft for later
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                onClick={handleGenerate}
+                disabled={busy || savingDraft}
+              >
+                {busy ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Sparkles className="size-4" />
+                )}
+                {busy ? "Generating campaign…" : "Generate campaign"}
+              </Button>
+            </div>
           )}
         </div>
       </div>

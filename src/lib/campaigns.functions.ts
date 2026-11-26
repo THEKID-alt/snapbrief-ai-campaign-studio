@@ -7,7 +7,11 @@ import {
   campaignBriefSchema,
   SECTION_TYPES,
   sectionSchemas,
+  adsSchema,
+  socialSchema,
   type CampaignBrief,
+  type AdVariation,
+  type SocialPost,
 } from "./campaign-schema";
 
 /**
@@ -374,6 +378,173 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
       throw new Error(aiErrorMessage(generationError));
     }
   });
+
+export const regenerateCampaignAsset = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        sectionType: z.enum(["ads", "social"]),
+        index: z.number().int().min(0).max(50),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { regenerateAsset, aiErrorMessage } = await import("./ai/generator.server");
+    const { generationContextFor } = await import("./ai/context.server");
+
+    const { data: campaign, error } = await supabase
+      .from("campaigns")
+      .select("*")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!campaign) throw new Error("Campaign not found");
+
+    const [{ data: sectionRow, error: sectionError }, { data: strategyRow }] = await Promise.all([
+      supabase
+        .from("campaign_sections")
+        .select("id, content, is_demo")
+        .eq("campaign_id", data.id)
+        .eq("user_id", userId)
+        .eq("section_type", data.sectionType)
+        .maybeSingle(),
+      supabase
+        .from("campaign_sections")
+        .select("content")
+        .eq("campaign_id", data.id)
+        .eq("user_id", userId)
+        .eq("section_type", "strategy")
+        .maybeSingle(),
+    ]);
+    if (sectionError) throw new Error(sectionError.message);
+    if (!sectionRow) throw new Error("Generate this channel before regenerating an asset.");
+
+    const brief: CampaignBrief = {
+      name: campaign.name,
+      product: campaign.product as CampaignBrief["product"],
+      objective: campaign.objective as CampaignBrief["objective"],
+      audience: campaign.audience as CampaignBrief["audience"],
+      style: campaign.style as CampaignBrief["style"],
+    };
+
+    let currentAsset: AdVariation | SocialPost;
+    let siblingAssets: Array<AdVariation | SocialPost>;
+    let nextContent: unknown;
+    let targetLabel: string;
+
+    if (data.sectionType === "ads") {
+      const parsed = adsSchema.safeParse(sectionRow.content);
+      if (!parsed.success) throw new Error("Saved ads data could not be read.");
+      const item = parsed.data.variations[data.index];
+      if (!item) throw new Error("That ad variation no longer exists.");
+      currentAsset = item;
+      siblingAssets = parsed.data.variations.filter((_, i) => i !== data.index);
+      targetLabel = `Ad variation ${data.index + 1}`;
+      try {
+        const result = await regenerateAsset({
+          sectionType: "ads",
+          brief,
+          currentAsset,
+          siblingAssets,
+          strategyContext: strategyRow?.content,
+          extraContext: await generationContextFor(supabase, campaign, userId),
+        });
+        nextContent = {
+          variations: parsed.data.variations.map((v, i) =>
+            i === data.index ? (result.asset as AdVariation) : v,
+          ),
+        };
+        await persistAssetSnapshotAndUpdate({
+          supabase,
+          campaignId: data.id,
+          userId,
+          sectionId: sectionRow.id,
+          sectionType: "ads",
+          previousContent: sectionRow.content as Json,
+          nextContent: nextContent as Json,
+          isDemo: result.isDemo,
+          note: `Snapshot before regenerating ${targetLabel}`,
+        });
+        return { content: nextContent as Json, isDemo: result.isDemo, notice: result.notice };
+      } catch (generationError) {
+        throw new Error(aiErrorMessage(generationError));
+      }
+    } else {
+      const parsed = socialSchema.safeParse(sectionRow.content);
+      if (!parsed.success) throw new Error("Saved social posts could not be read.");
+      const item = parsed.data.posts[data.index];
+      if (!item) throw new Error("That social post no longer exists.");
+      currentAsset = item;
+      siblingAssets = parsed.data.posts.filter((_, i) => i !== data.index);
+      targetLabel = item.platform ? `${item.platform} post` : `Social post ${data.index + 1}`;
+      try {
+        const result = await regenerateAsset({
+          sectionType: "social",
+          brief,
+          currentAsset,
+          siblingAssets,
+          strategyContext: strategyRow?.content,
+          extraContext: await generationContextFor(supabase, campaign, userId),
+        });
+        nextContent = {
+          posts: parsed.data.posts.map((p, i) =>
+            i === data.index ? (result.asset as SocialPost) : p,
+          ),
+        };
+        await persistAssetSnapshotAndUpdate({
+          supabase,
+          campaignId: data.id,
+          userId,
+          sectionId: sectionRow.id,
+          sectionType: "social",
+          previousContent: sectionRow.content as Json,
+          nextContent: nextContent as Json,
+          isDemo: result.isDemo,
+          note: `Snapshot before regenerating ${targetLabel}`,
+        });
+        return { content: nextContent as Json, isDemo: result.isDemo, notice: result.notice };
+      } catch (generationError) {
+        throw new Error(aiErrorMessage(generationError));
+      }
+    }
+  });
+
+async function persistAssetSnapshotAndUpdate(args: {
+  supabase: Parameters<typeof Object>[0] extends never
+    ? never
+    : import("@supabase/supabase-js").SupabaseClient<
+        import("@/integrations/supabase/types").Database
+      >;
+  campaignId: string;
+  userId: string;
+  sectionId: string;
+  sectionType: "ads" | "social";
+  previousContent: Json;
+  nextContent: Json;
+  isDemo: boolean;
+  note: string;
+}) {
+  const { error: snapshotError } = await args.supabase.from("campaign_section_versions").insert({
+    campaign_id: args.campaignId,
+    user_id: args.userId,
+    section_type: args.sectionType,
+    content: args.previousContent,
+    source: "regenerate-asset",
+    note: args.note,
+  });
+  if (snapshotError) throw new Error(snapshotError.message);
+
+  const { error: updateError } = await args.supabase
+    .from("campaign_sections")
+    .update({ content: args.nextContent, is_demo: args.isDemo })
+    .eq("id", args.sectionId)
+    .eq("user_id", args.userId);
+  if (updateError) throw new Error(updateError.message);
+}
 
 export const regenerateCampaignSection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -1,4 +1,4 @@
-import type { CampaignBrief, SectionType } from "../campaign-schema";
+import type { AdVariation, CampaignBrief, SectionType, SocialPost } from "../campaign-schema";
 
 export const SYSTEM_PROMPT = `You are SnapBrief, a senior marketing strategist and direct-response copywriter.
 You write specific, concrete, conversion-focused marketing content for small businesses and creators.
@@ -13,6 +13,7 @@ export function briefContext(brief: CampaignBrief): string {
   return [
     `Campaign name: ${brief.name}`,
     `Product name: ${product.name}`,
+    product.brandName && `Brand name: ${product.brandName}`,
     `Product description: ${product.description}`,
     product.category && `Category: ${product.category}`,
     product.price && `Price: ${product.price}`,
@@ -69,4 +70,45 @@ export function sectionPrompt(
     "",
     `Return JSON with exactly this shape: ${SHAPES[section]}`,
   ].join("\n");
+}
+
+export function singleAssetPrompt(args: {
+  sectionType: "ads" | "social";
+  brief: CampaignBrief;
+  currentAsset: AdVariation | SocialPost;
+  siblingAssets: Array<AdVariation | SocialPost>;
+  strategyContext?: unknown;
+  extraContext?: string;
+}): string {
+  const isAd = args.sectionType === "ads";
+  const targetLabel = isAd
+    ? "one fresh paid ad variation"
+    : `one fresh native ${(args.currentAsset as SocialPost).platform || "social"} post`;
+  const shape = isAd
+    ? `{"headline":string,"primaryText":string,"description":string,"cta":string}`
+    : `{"platform":string,"hook":string,"content":string,"hashtags":string,"notes":string}`;
+
+  return [
+    `Rewrite and improve ${targetLabel} for this campaign.`,
+    "Keep it coherent with the campaign strategy and brand voice, while using a fresh angle distinct from the sibling assets.",
+    !isAd && (args.currentAsset as SocialPost).platform
+      ? `Keep the platform set to "${(args.currentAsset as SocialPost).platform}" and write natively for that channel.`
+      : "",
+    "",
+    briefContext(args.brief),
+    args.extraContext
+      ? `\nBrand and campaign context (must be respected):\n${args.extraContext}`
+      : "",
+    args.strategyContext
+      ? `\nApproved campaign strategy (stay consistent with it):\n${JSON.stringify(args.strategyContext)}`
+      : "",
+    `\nCurrent asset being replaced:\n${JSON.stringify(args.currentAsset)}`,
+    args.siblingAssets.length
+      ? `\nOther assets in this channel (stay coherent, avoid duplicating their angle):\n${JSON.stringify(args.siblingAssets)}`
+      : "",
+    "",
+    `Return JSON with exactly this shape: ${shape}`,
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
 }

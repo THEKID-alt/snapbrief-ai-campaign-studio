@@ -9,7 +9,7 @@ import type {
   StrategyContent,
   VideoContent,
 } from "@/lib/campaign-schema";
-import { Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 /**
  * Editable views for every generated section. Each editor is fully controlled so
@@ -17,13 +17,29 @@ import { Plus, Trash2 } from "lucide-react";
  */
 
 type EditorProps<T> = { content: T; onChange: (next: T) => void };
+type AssetEditorProps<T> = EditorProps<T> & {
+  onRegenerateItem?: ((index: number) => void) | undefined;
+  regeneratingIndex?: number | null | undefined;
+  busy?: boolean | undefined;
+};
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+function Block({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-xl border border-border bg-card p-5">
-      <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {title}
-      </h3>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          {title}
+        </h3>
+        {action}
+      </div>
       <div className="space-y-4">{children}</div>
     </section>
   );
@@ -78,7 +94,13 @@ function StrategyEditor({ content, onChange }: EditorProps<StrategyContent>) {
   );
 }
 
-function AdsEditor({ content, onChange }: EditorProps<AdsContent>) {
+function AdsEditor({
+  content,
+  onChange,
+  onRegenerateItem,
+  regeneratingIndex,
+  busy,
+}: AssetEditorProps<AdsContent>) {
   const update = (index: number, key: keyof AdsContent["variations"][number], value: string) => {
     const variations = content.variations.map((v, i) => (i === index ? { ...v, [key]: value } : v));
     onChange({ variations });
@@ -86,7 +108,28 @@ function AdsEditor({ content, onChange }: EditorProps<AdsContent>) {
   return (
     <div className="space-y-4">
       {content.variations.map((variation, index) => (
-        <Block key={index} title={`Variation ${index + 1}`}>
+        <Block
+          key={index}
+          title={`Variation ${index + 1}`}
+          action={
+            onRegenerateItem ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => onRegenerateItem(index)}
+              >
+                {regeneratingIndex === index ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="size-3.5" />
+                )}
+                Regenerate ad
+              </Button>
+            ) : undefined
+          }
+        >
           <TextField
             label="Headline"
             id={`ad-${index}-headline`}
@@ -144,14 +187,41 @@ function AdsEditor({ content, onChange }: EditorProps<AdsContent>) {
   );
 }
 
-function SocialEditor({ content, onChange }: EditorProps<SocialContent>) {
+function SocialEditor({
+  content,
+  onChange,
+  onRegenerateItem,
+  regeneratingIndex,
+  busy,
+}: AssetEditorProps<SocialContent>) {
   const update = (index: number, key: keyof SocialContent["posts"][number], value: string) => {
     onChange({ posts: content.posts.map((p, i) => (i === index ? { ...p, [key]: value } : p)) });
   };
   return (
     <div className="space-y-4">
       {content.posts.map((post, index) => (
-        <Block key={index} title={post.platform || `Post ${index + 1}`}>
+        <Block
+          key={index}
+          title={post.platform || `Post ${index + 1}`}
+          action={
+            onRegenerateItem ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => onRegenerateItem(index)}
+              >
+                {regeneratingIndex === index ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="size-3.5" />
+                )}
+                Regenerate post
+              </Button>
+            ) : undefined
+          }
+        >
           <TextField
             label="Platform"
             id={`social-${index}-platform`}
@@ -183,8 +253,33 @@ function SocialEditor({ content, onChange }: EditorProps<SocialContent>) {
             value={post.notes}
             onChange={(v) => update(index, "notes", v)}
           />
+          {content.posts.length > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange({ posts: content.posts.filter((_, i) => i !== index) })}
+            >
+              <Trash2 className="size-4" /> Remove post
+            </Button>
+          )}
         </Block>
       ))}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          onChange({
+            posts: [
+              ...content.posts,
+              { platform: "", hook: "", content: "", hashtags: "", notes: "" },
+            ],
+          })
+        }
+      >
+        <Plus className="size-4" /> Add social post
+      </Button>
     </div>
   );
 }
@@ -520,18 +615,40 @@ export function SectionEditor({
   section,
   content,
   onChange,
+  onRegenerateItem,
+  regeneratingIndex,
+  busy,
 }: {
   section: SectionType;
   content: unknown;
   onChange: (next: unknown) => void;
+  onRegenerateItem?: ((index: number) => void) | undefined;
+  regeneratingIndex?: number | null | undefined;
+  busy?: boolean | undefined;
 }) {
   switch (section) {
     case "strategy":
       return <StrategyEditor content={content as StrategyContent} onChange={onChange} />;
     case "ads":
-      return <AdsEditor content={content as AdsContent} onChange={onChange} />;
+      return (
+        <AdsEditor
+          content={content as AdsContent}
+          onChange={onChange}
+          onRegenerateItem={onRegenerateItem}
+          regeneratingIndex={regeneratingIndex}
+          busy={busy}
+        />
+      );
     case "social":
-      return <SocialEditor content={content as SocialContent} onChange={onChange} />;
+      return (
+        <SocialEditor
+          content={content as SocialContent}
+          onChange={onChange}
+          onRegenerateItem={onRegenerateItem}
+          regeneratingIndex={regeneratingIndex}
+          busy={busy}
+        />
+      );
     case "email":
       return <EmailEditor content={content as EmailContent} onChange={onChange} />;
     case "video":

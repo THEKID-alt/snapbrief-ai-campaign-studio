@@ -1,11 +1,15 @@
 import {
+  adVariationSchema,
   SECTION_TYPES,
   sectionSchemas,
+  socialPostSchema,
+  type AdVariation,
   type CampaignBrief,
   type SectionType,
+  type SocialPost,
 } from "../campaign-schema";
 import { demoSection } from "./demo.server";
-import { sectionPrompt, SYSTEM_PROMPT } from "./prompts.server";
+import { sectionPrompt, singleAssetPrompt, SYSTEM_PROMPT } from "./prompts.server";
 import { AiError, type AiProvider } from "./provider.server";
 import { resolveTextProvider } from "./gemini.server";
 
@@ -106,6 +110,56 @@ export async function regenerateSection(
   return {
     sectionType: section,
     content,
+    isDemo: false,
+    notice: `Regenerated with live AI (${provider.model}).`,
+  };
+}
+
+/** Regenerates a single ad variation or social post while preserving sibling assets. */
+export async function regenerateAsset(args: {
+  sectionType: "ads" | "social";
+  brief: CampaignBrief;
+  currentAsset: AdVariation | SocialPost;
+  siblingAssets: Array<AdVariation | SocialPost>;
+  strategyContext?: unknown;
+  extraContext?: string;
+}): Promise<{ asset: AdVariation | SocialPost; isDemo: boolean; notice: string }> {
+  const provider = resolveTextProvider();
+  if (!provider) {
+    const demo = demoSection(args.sectionType, args.brief);
+    if (args.sectionType === "ads") {
+      const variations = (demo as { variations: AdVariation[] }).variations;
+      const replacement =
+        variations[args.siblingAssets.length % variations.length] ?? variations[0]!;
+      return { asset: replacement, isDemo: true, notice: DEMO_NOTICE };
+    }
+    const posts = (demo as { posts: SocialPost[] }).posts;
+    const targetPlatform = (args.currentAsset as SocialPost).platform;
+    const matched =
+      posts.find((p) => p.platform.toLowerCase() === targetPlatform.toLowerCase()) ??
+      posts[args.siblingAssets.length % posts.length] ??
+      posts[0]!;
+    return {
+      asset: targetPlatform ? { ...matched, platform: targetPlatform } : matched,
+      isDemo: true,
+      notice: DEMO_NOTICE,
+    };
+  }
+
+  const raw = await provider.completeJson({
+    system: SYSTEM_PROMPT,
+    prompt: singleAssetPrompt(args),
+  });
+  const schema = args.sectionType === "ads" ? adVariationSchema : socialPostSchema;
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AiError(
+      "malformed",
+      `The AI returned an unexpected shape for that ${args.sectionType === "ads" ? "ad variation" : "social post"}.`,
+    );
+  }
+  return {
+    asset: parsed.data,
     isDemo: false,
     notice: `Regenerated with live AI (${provider.model}).`,
   };

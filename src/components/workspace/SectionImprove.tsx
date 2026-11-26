@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { SECTION_LABELS, type SectionType } from "@/lib/campaign-schema";
@@ -7,6 +8,7 @@ import {
   restoreSectionVersion,
 } from "@/lib/sections.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { History, Loader2, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -18,11 +20,13 @@ export function SectionImprove({
   section,
   isDirty,
   onApplied,
+  aiConfigured = true,
 }: {
   campaignId: string;
   section: SectionType;
   isDirty: boolean;
   onApplied: () => void;
+  aiConfigured?: boolean;
 }) {
   const client = useQueryClient();
   const improve = useServerFn(improveSectionFn);
@@ -72,9 +76,28 @@ export function SectionImprove({
 
   return (
     <div className="mt-4 rounded-xl border border-border bg-card p-4">
-      <label htmlFor={`improve-${section}`} className="text-sm font-medium">
-        Make it better
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={`improve-${section}`} className="text-sm font-medium">
+          Make it better
+        </label>
+        {!aiConfigured && (
+          <Badge
+            variant="outline"
+            className="border-destructive/30 bg-destructive/5 text-destructive"
+          >
+            NOT CONFIGURED
+          </Badge>
+        )}
+      </div>
+      {!aiConfigured && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Add an AI provider key in Project Settings → Secrets (see{" "}
+          <Link to="/providers" className="underline">
+            AI providers
+          </Link>
+          ) to run AI improvements.
+        </p>
+      )}
       <Textarea
         id={`improve-${section}`}
         className="mt-2"
@@ -82,12 +105,13 @@ export function SectionImprove({
         rows={2}
         value={instruction}
         onChange={(e) => setInstruction(e.target.value)}
+        disabled={!aiConfigured || busy}
         placeholder="Optional: e.g. punchier, more specific benefits, shorter"
       />
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
-          disabled={busy}
+          disabled={!aiConfigured || busy}
           onClick={() => confirmDiscard() && improveMutation.mutate()}
         >
           {improveMutation.isPending ? (

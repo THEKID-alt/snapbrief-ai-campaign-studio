@@ -24,3 +24,10 @@
 - [ ] Live populated A/B/C control/save workflow BLOCKED — inspected available campaign links read-only; none had existing variations. No fabricated variations or new campaign data introduced. Schema/save helper behavior is tested, but a hosted save/read-back is not verified.
 - [ ] Broader read-only navigation emitted one React console warning about a state update before mounting; not reproduced on the initial lab page and not attributed to this stage. No page exceptions observed. Follow-up diagnosis remains outside this narrowly scoped comparison change.
 - [x] Diff against requested revision reviewed: only comparison UI/validation/save logic, shared platform enum, focused tests, architecture rule, and this roadmap; no unrelated redesign, generated-file edits, migrations, or Sections 37+ work.
+
+## Core MVP campaign-generation flow — 2026-11-26
+- [x] Add brand name and main selling point fields to the campaign wizard, prefilled from Brand Kit, plus "Save draft for later" and honest AI provider setup status on Review.
+- [x] Add per-asset regeneration (`regenerateCampaignAsset`) for individual ad variations and social posts with version snapshotting and coherent strategy/sibling context.
+- [x] Group workspace assets by channel with per-channel asset counts, unsaved-edit indicators, multi-channel "Save all edits", and clear empty, loading, and error states.
+- [x] Add `src/lib/channels/registry.ts` channel registry and planned `whatsapp_business` distribution adapter boundary (no fake credentials or messaging UI).
+- [ ] Run tests, confirm clean automated build, and verify the full end-to-end flow (create -> generate -> edit/save -> regenerate single asset -> reload -> dashboard -> cleanup) in Playwright.
