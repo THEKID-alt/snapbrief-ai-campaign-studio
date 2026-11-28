@@ -291,6 +291,12 @@ export const updateCampaignSection = createServerFn({ method: "POST" })
       { onConflict: "campaign_id,section_type" },
     );
     if (error) throw new Error(error.message);
+
+    await context.supabase
+      .from("campaigns")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", data.campaignId)
+      .eq("user_id", context.userId);
     return { ok: true };
   });
 
@@ -544,6 +550,12 @@ async function persistAssetSnapshotAndUpdate(args: {
     .eq("id", args.sectionId)
     .eq("user_id", args.userId);
   if (updateError) throw new Error(updateError.message);
+
+  await args.supabase
+    .from("campaigns")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", args.campaignId)
+    .eq("user_id", args.userId);
 }
 
 export const regenerateCampaignSection = createServerFn({ method: "POST" })
@@ -600,6 +612,12 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
         { onConflict: "campaign_id,section_type" },
       );
       if (upsertError) throw new Error(upsertError.message);
+
+      await supabase
+        .from("campaigns")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", data.id)
+        .eq("user_id", userId);
 
       return { content: result.content as Json, isDemo: result.isDemo, notice: result.notice };
     } catch (generationError) {

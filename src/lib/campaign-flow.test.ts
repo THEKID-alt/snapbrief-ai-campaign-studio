@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { test } from "node:test";
+import assert from "node:assert/strict";
 import { campaignBriefSchema, emptyBrief, SECTION_TYPES } from "./campaign-schema";
-import { briefContext, singleAssetPrompt } from "./ai/prompts.server";
+import { briefContext, singleAssetPrompt, SYSTEM_PROMPT } from "./ai/prompts.server";
 import {
   CAMPAIGN_CHANNELS,
   CHANNEL_DISTRIBUTION_ADAPTERS,
@@ -34,68 +35,75 @@ const validBrief = {
   style: { preset: "Minimal", custom: "" },
 };
 
-describe("core campaign-generation flow", () => {
-  it("persists brandName and sellingPoint while staying tolerant of legacy briefs without brandName", () => {
-    const withBrand = campaignBriefSchema.parse(validBrief);
-    expect(withBrand.product.brandName).toBe("Aurora Botanicals");
-    expect(withBrand.product.sellingPoint).toBe("Zero melatonin grogginess");
-    expect(briefContext(withBrand)).toContain("Brand name: Aurora Botanicals");
+test("persists brandName and sellingPoint while staying tolerant of legacy briefs without brandName", () => {
+  const withBrand = campaignBriefSchema.parse(validBrief);
+  assert.equal(withBrand.product.brandName, "Aurora Botanicals");
+  assert.equal(withBrand.product.sellingPoint, "Zero melatonin grogginess");
+  assert.ok(briefContext(withBrand).includes("Brand name: Aurora Botanicals"));
 
-    const { brandName: _omitted, ...legacyProduct } = validBrief.product;
-    const legacy = campaignBriefSchema.parse({ ...validBrief, product: legacyProduct });
-    expect(legacy.product.brandName).toBe("");
+  const { brandName: _omitted, ...legacyProduct } = validBrief.product;
+  const legacy = campaignBriefSchema.parse({ ...validBrief, product: legacyProduct });
+  assert.equal(legacy.product.brandName, "");
 
-    const seeded = emptyBrief({ brandName: "Aurora Botanicals", brandTone: "Warm" });
-    expect(seeded.product.brandName).toBe("Aurora Botanicals");
-  });
+  const seeded = emptyBrief({ brandName: "Aurora Botanicals", brandTone: "Warm" });
+  assert.equal(seeded.product.brandName, "Aurora Botanicals");
+});
 
-  it("builds a coherent single-asset regeneration prompt with strategy and sibling context", () => {
-    const brief = campaignBriefSchema.parse(validBrief);
-    const prompt = singleAssetPrompt({
-      sectionType: "social",
-      brief,
-      currentAsset: {
-        platform: "Instagram",
-        hook: "Old hook",
-        content: "Old body",
-        hashtags: "#sleep",
-        notes: "Carousel",
+test("builds a coherent single-asset regeneration prompt with strategy and sibling context", () => {
+  const brief = campaignBriefSchema.parse(validBrief);
+  const prompt = singleAssetPrompt({
+    sectionType: "social",
+    brief,
+    currentAsset: {
+      platform: "Instagram",
+      hook: "Old hook",
+      content: "Old body",
+      hashtags: "#sleep",
+      notes: "Carousel",
+    },
+    siblingAssets: [
+      {
+        platform: "LinkedIn",
+        hook: "Workday recovery",
+        content: "Better sleep improves focus.",
+        hashtags: "#wellness",
+        notes: "Text post",
       },
-      siblingAssets: [
-        {
-          platform: "LinkedIn",
-          hook: "Workday recovery",
-          content: "Better sleep improves focus.",
-          hashtags: "#wellness",
-          notes: "Text post",
-        },
-      ],
-      strategyContext: { coreMessage: "Calm rest without morning fog" },
-    });
-
-    expect(prompt).toContain("Instagram");
-    expect(prompt).toContain("Aurora Botanicals");
-    expect(prompt).toContain("Calm rest without morning fog");
-    expect(prompt).toContain("Workday recovery");
+    ],
+    strategyContext: { coreMessage: "Calm rest without morning fog" },
   });
 
-  it("tracks channel asset counts and keeps WhatsApp Business as an unconfigured planned adapter boundary", () => {
-    expect(CAMPAIGN_CHANNELS.map((c) => c.id)).toEqual([...SECTION_TYPES]);
-    expect(countSectionAssets("ads", { variations: [{}, {}, {}] })).toBe(3);
-    expect(countSectionAssets("social", { posts: [{}, {}, {}, {}] })).toBe(4);
-    expect(countSectionAssets("video", { scenes: [{}, {}] })).toBe(2);
-    expect(countSectionAssets("email", { subject: "Hi" })).toBeNull();
+  assert.ok(prompt.includes("Instagram"));
+  assert.ok(prompt.includes("Aurora Botanicals"));
+  assert.ok(prompt.includes("Calm rest without morning fog"));
+  assert.ok(prompt.includes("Workday recovery"));
+});
 
-    expect(CHANNEL_DISTRIBUTION_ADAPTERS).toContain(WHATSAPP_BUSINESS_ADAPTER);
-    expect(WHATSAPP_BUSINESS_ADAPTER.status).toBe("planned");
-    expect(WHATSAPP_BUSINESS_ADAPTER.configured).toBe(false);
-    expect(
-      WHATSAPP_BUSINESS_ADAPTER.formatPreview({
-        campaignId: "c1",
-        headline: "Rest better tonight",
-        body: "Try Aurora Sleep Tea with zero melatonin.",
-        cta: "Shop now",
-      }),
-    ).toBe("Rest better tonight\n\nTry Aurora Sleep Tea with zero melatonin.\n\nShop now");
-  });
+test("tracks channel asset counts and keeps WhatsApp Business as an unconfigured planned adapter boundary", () => {
+  assert.deepEqual(
+    CAMPAIGN_CHANNELS.map((c) => c.id),
+    [...SECTION_TYPES],
+  );
+  assert.equal(countSectionAssets("ads", { variations: [{}, {}, {}] }), 3);
+  assert.equal(countSectionAssets("social", { posts: [{}, {}, {}, {}] }), 4);
+  assert.equal(countSectionAssets("video", { scenes: [{}, {}] }), 2);
+  assert.equal(countSectionAssets("email", { subject: "Hi" }), null);
+
+  assert.ok(CHANNEL_DISTRIBUTION_ADAPTERS.includes(WHATSAPP_BUSINESS_ADAPTER));
+  assert.equal(WHATSAPP_BUSINESS_ADAPTER.status, "planned");
+  assert.equal(WHATSAPP_BUSINESS_ADAPTER.configured, false);
+  assert.equal(
+    WHATSAPP_BUSINESS_ADAPTER.formatPreview({
+      campaignId: "c1",
+      headline: "Rest better tonight",
+      body: "Try Aurora Sleep Tea with zero melatonin.",
+      cta: "Shop now",
+    }),
+    "Rest better tonight\n\nTry Aurora Sleep Tea with zero melatonin.\n\nShop now",
+  );
+});
+
+test("system prompt keeps user-provided business data as the source of truth without fabricating facts", () => {
+  assert.ok(SYSTEM_PROMPT.includes("single source of truth"));
+  assert.ok(SYSTEM_PROMPT.includes("Never fabricate unprovided business facts"));
 });

@@ -193,18 +193,29 @@ function Dashboard() {
                 Describe your product once and SnapBrief writes the strategy, ads, social posts,
                 email, video script and landing page copy.
               </p>
-              {campaigns.length === 0 && (
+              {campaigns.length === 0 ? (
                 <Button asChild className="mt-6">
                   <Link to="/campaigns/new">
                     <Plus className="size-4" /> New campaign
                   </Link>
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="mt-6"
+                  onClick={() => {
+                    setSearch("");
+                    setStatus("all");
+                  }}
+                >
+                  Clear filters
                 </Button>
               )}
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((campaign) => {
-                const product = campaign.product as { name?: string } | null;
+                const product = campaign.product as { name?: string; brandName?: string } | null;
                 return (
                   <div key={campaign.id} className="card-surface hover-lift flex flex-col p-5">
                     <div className="flex items-start justify-between gap-2">
@@ -272,6 +283,7 @@ function Dashboard() {
                       {campaign.name}
                     </Link>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                      {product?.brandName ? `${product.brandName} · ` : ""}
                       {product?.name ?? "Untitled product"}
                     </p>
 

@@ -15,6 +15,7 @@ import {
   attachCampaignImages,
   createCampaign,
   generateCampaignContent,
+  updateCampaignBrief,
 } from "@/lib/campaigns.functions";
 import { getProviderStatus } from "@/lib/director.functions";
 import { getProfile } from "@/lib/profile.functions";
@@ -63,6 +64,7 @@ function NewCampaign() {
   const fetchProfile = useServerFn(getProfile);
   const fetchProviders = useServerFn(getProviderStatus);
   const create = useServerFn(createCampaign);
+  const updateBrief = useServerFn(updateCampaignBrief);
   const attach = useServerFn(attachCampaignImages);
   const generate = useServerFn(generateCampaignContent);
 
@@ -118,8 +120,13 @@ function NewCampaign() {
       toast.error("Some details are missing", { description: parsed.error.issues[0]?.message });
       return null;
     }
-    const id = createdId ?? (await create({ data: { brief: parsed.data } })).id;
-    setCreatedId(id);
+    let id = createdId;
+    if (id) {
+      await updateBrief({ data: { id, brief: parsed.data } });
+    } else {
+      id = (await create({ data: { brief: parsed.data } })).id;
+      setCreatedId(id);
+    }
     if (images.length && !imagesAttached) {
       await attach({
         data: {

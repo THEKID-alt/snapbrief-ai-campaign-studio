@@ -121,17 +121,20 @@ function CampaignWorkspace() {
         const content = drafts[sectionType];
         if (content !== undefined) {
           await saveSection({ data: { campaignId: id, sectionType, content } });
+          setDrafts((prev) => ({ ...prev, [sectionType]: undefined }));
         }
       }
     },
     onSuccess: async () => {
-      setDrafts({});
       await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
       await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       toast.success("All campaign edits saved");
     },
-    onError: (error: Error) =>
-      toast.error("Could not save all edits", { description: error.message }),
+    onError: async (error: Error) => {
+      await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
+      await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      toast.error("Could not save all edits", { description: error.message });
+    },
   });
 
   const regenerateMutation = useMutation({
@@ -204,9 +207,14 @@ function CampaignWorkspace() {
             {(campaignQuery.error as Error | undefined)?.message ??
               "We couldn't load this campaign."}
           </p>
-          <Button asChild className="mt-6" variant="outline">
-            <Link to="/dashboard">Back to dashboard</Link>
-          </Button>
+          <div className="mt-6 flex justify-center gap-2">
+            <Button variant="outline" onClick={() => campaignQuery.refetch()}>
+              Try again
+            </Button>
+            <Button asChild variant="ghost">
+              <Link to="/dashboard">Back to dashboard</Link>
+            </Button>
+          </div>
         </div>
       </AppShell>
     );
@@ -222,7 +230,7 @@ function CampaignWorkspace() {
         campaign,
         sections.map((s) => ({
           section_type: s.section_type as SectionType,
-          content: s.content,
+          content: drafts[s.section_type as SectionType] ?? s.content,
           is_demo: s.is_demo,
         })),
       ),
@@ -310,28 +318,33 @@ function CampaignWorkspace() {
 
         {isDemo && <DemoNotice className="mt-6" />}
 
-        {campaign.status === "error" && !generateAllMutation.isPending && (
-          <div
-            role="alert"
-            className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
-          >
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
-              <p>
-                <span className="font-semibold">Last generation did not finish.</span> Your brief
-                and any saved sections are intact.
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => generateAllMutation.mutate()}
-              disabled={anyBusy}
+        {(campaign.status === "error" || campaign.status === "generating") &&
+          !generateAllMutation.isPending && (
+            <div
+              role="alert"
+              className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
             >
-              <RefreshCw className="size-4" /> Retry generation
-            </Button>
-          </div>
-        )}
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                <p>
+                  <span className="font-semibold">
+                    {campaign.status === "generating"
+                      ? "A previous generation was interrupted."
+                      : "Last generation did not finish."}
+                  </span>{" "}
+                  Your brief and any saved sections are intact.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => generateAllMutation.mutate()}
+                disabled={anyBusy}
+              >
+                <RefreshCw className="size-4" /> Retry generation
+              </Button>
+            </div>
+          )}
 
         {generateAllMutation.isPending && (
           <div
@@ -492,6 +505,12 @@ function CampaignWorkspace() {
                   onRegenerateItem={
                     active === "ads" || active === "social"
                       ? (index) => {
+                          const savedCount =
+                            countSectionAssets(active, activeSection?.content) ?? 0;
+                          if (index >= savedCount) {
+                            toast.error("Save this new item before regenerating it.");
+                            return;
+                          }
                           if (
                             isDirty &&
                             !window.confirm(
