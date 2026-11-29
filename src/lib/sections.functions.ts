@@ -90,6 +90,20 @@ export const improveSectionFn = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     if (updateError) throw new Error(updateError.message);
 
+    const { data: sectionFlags } = await context.supabase
+      .from("campaign_sections")
+      .select("is_demo")
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", context.userId);
+    await context.supabase
+      .from("campaigns")
+      .update({
+        updated_at: new Date().toISOString(),
+        ...(sectionFlags?.length ? { is_demo: sectionFlags.some((r) => r.is_demo) } : {}),
+      })
+      .eq("id", data.campaignId)
+      .eq("user_id", context.userId);
+
     return { content: improved };
   });
 
@@ -140,6 +154,12 @@ export const restoreSectionVersion = createServerFn({ method: "POST" })
       .eq("id", section.id)
       .eq("user_id", context.userId);
     if (updateError) throw new Error(updateError.message);
+
+    await context.supabase
+      .from("campaigns")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", data.campaignId)
+      .eq("user_id", context.userId);
 
     return { sectionType: version.section_type, content: version.content };
   });

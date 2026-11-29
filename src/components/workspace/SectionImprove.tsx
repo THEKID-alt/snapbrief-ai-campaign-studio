@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { History, Loader2, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 /** "Make it better" plus real, restorable version history for one section. */
@@ -34,6 +34,11 @@ export function SectionImprove({
   const list = useServerFn(listSectionVersions);
   const [instruction, setInstruction] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+
+  useEffect(() => {
+    setInstruction("");
+  }, [section]);
+
   const versions = useQuery({
     queryKey: ["section-versions", campaignId, section],
     queryFn: () => list({ data: { campaignId, sectionType: section } }),
@@ -41,8 +46,11 @@ export function SectionImprove({
   });
   const refresh = async () => {
     onApplied();
-    await client.invalidateQueries({ queryKey: ["campaign", campaignId] });
-    await client.invalidateQueries({ queryKey: ["section-versions", campaignId, section] });
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ["campaign", campaignId] }),
+      client.invalidateQueries({ queryKey: ["campaigns"] }),
+      client.invalidateQueries({ queryKey: ["section-versions", campaignId, section] }),
+    ]);
   };
   const confirmDiscard = () =>
     !isDirty || window.confirm("This replaces the section and discards unsaved edits. Continue?");
@@ -135,9 +143,12 @@ export function SectionImprove({
           {versions.isPending ? (
             <p className="text-sm text-muted-foreground">Loading versions…</p>
           ) : versions.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {versions.error.message}
-            </p>
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p className="text-destructive">{versions.error.message}</p>
+              <Button size="sm" variant="outline" onClick={() => versions.refetch()}>
+                Try again
+              </Button>
+            </div>
           ) : versions.data.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No earlier versions yet. Improving or restoring saves one.

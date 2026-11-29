@@ -22,6 +22,27 @@ import {
 const idSchema = z.object({ id: z.string().uuid() });
 const sectionTypeSchema = z.enum(SECTION_TYPES);
 
+async function syncCampaignTimestampAndDemo(
+  supabase: import("@supabase/supabase-js").SupabaseClient<
+    import("@/integrations/supabase/types").Database
+  >,
+  campaignId: string,
+  userId: string,
+) {
+  const { data: sectionFlags } = await supabase
+    .from("campaign_sections")
+    .select("is_demo")
+    .eq("campaign_id", campaignId)
+    .eq("user_id", userId);
+  const patch: { updated_at: string; is_demo?: boolean } = {
+    updated_at: new Date().toISOString(),
+  };
+  if (sectionFlags && sectionFlags.length > 0) {
+    patch.is_demo = sectionFlags.some((row) => row.is_demo);
+  }
+  await supabase.from("campaigns").update(patch).eq("id", campaignId).eq("user_id", userId);
+}
+
 export const listCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -551,11 +572,7 @@ async function persistAssetSnapshotAndUpdate(args: {
     .eq("user_id", args.userId);
   if (updateError) throw new Error(updateError.message);
 
-  await args.supabase
-    .from("campaigns")
-    .update({ updated_at: new Date().toISOString() })
-    .eq("id", args.campaignId)
-    .eq("user_id", args.userId);
+  await syncCampaignTimestampAndDemo(args.supabase, args.campaignId, args.userId);
 }
 
 export const regenerateCampaignSection = createServerFn({ method: "POST" })
@@ -577,13 +594,22 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!campaign) throw new Error("Campaign not found");
 
-    const { data: strategyRow } = await supabase
-      .from("campaign_sections")
-      .select("content")
-      .eq("campaign_id", data.id)
-      .eq("user_id", userId)
-      .eq("section_type", "strategy")
-      .maybeSingle();
+    const [{ data: strategyRow }, { data: existingSection }] = await Promise.all([
+      supabase
+        .from("campaign_sections")
+        .select("content")
+        .eq("campaign_id", data.id)
+        .eq("user_id", userId)
+        .eq("section_type", "strategy")
+        .maybeSingle(),
+      supabase
+        .from("campaign_sections")
+        .select("content")
+        .eq("campaign_id", data.id)
+        .eq("user_id", userId)
+        .eq("section_type", data.sectionType)
+        .maybeSingle(),
+    ]);
 
     const brief: CampaignBrief = {
       name: campaign.name,
@@ -601,6 +627,18 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
         await generationContextFor(supabase, campaign, userId),
       );
 
+      if (existingSection) {
+        const { error: snapshotError } = await supabase.from("campaign_section_versions").insert({
+          campaign_id: data.id,
+          user_id: userId,
+          section_type: data.sectionType,
+          content: existingSection.content as Json,
+          source: "regenerate-section",
+          note: "Snapshot before regenerating section",
+        });
+        if (snapshotError) throw new Error(snapshotError.message);
+      }
+
       const { error: upsertError } = await supabase.from("campaign_sections").upsert(
         {
           campaign_id: data.id,
@@ -613,11 +651,7 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
       );
       if (upsertError) throw new Error(upsertError.message);
 
-      await supabase
-        .from("campaigns")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", data.id)
-        .eq("user_id", userId);
+      await syncCampaignTimestampAndDemo(supabase, data.id, userId);
 
       return { content: result.content as Json, isDemo: result.isDemo, notice: result.notice };
     } catch (generationError) {

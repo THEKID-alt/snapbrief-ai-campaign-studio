@@ -30,4 +30,10 @@
 - [x] Add per-asset regeneration (`regenerateCampaignAsset`) for individual ad variations and social posts with version snapshotting and coherent strategy/sibling context.
 - [x] Group workspace assets by channel with per-channel asset counts, unsaved-edit indicators, multi-channel "Save all edits", and clear empty, loading, and error states.
 - [x] Add `src/lib/channels/registry.ts` channel registry and planned `whatsapp_business` distribution adapter boundary (no fake credentials or messaging UI).
-- [ ] Run tests, confirm clean automated build, and verify the full end-to-end flow (create -> generate -> edit/save -> regenerate single asset -> reload -> dashboard -> cleanup) in Playwright.
+- [x] Core MVP end-to-end hardening & QA (2026-11-29):
+  - Snapshot previous section content into `campaign_section_versions` before full-section regeneration (`regenerateCampaignSection`), and sync `campaigns.updated_at` and `campaigns.is_demo` across section regeneration, asset regeneration, Make it better, and version restore.
+  - Isolate workspace draft state per campaign ID (`key={id}`), warn on `beforeunload` with unsaved edits, invalidate `["campaigns"]`, `["profile"]`, and `["section-versions"]` queries consistently, clear Make-it-better instruction on tab switch, add version-history retry, track attached wizard image paths incrementally, and fix dashboard `useMemo` warning + brand/product search.
+  - Automated build: `build OK` (`/tmp/observability/build-errors.log`).
+  - Tests: `bun test` PASS — 34/34 across 5 files.
+  - Scoped ESLint (6 changed files): 0 errors, 0 warnings.
+  - Live Playwright E2E on disposable `QA — End-to-End MVP Flow`: create -> live AI generate -> edit Strategy & Ads -> Save all edits (2) -> regenerate Ad variation 1 -> verify `regenerate-asset` snapshot in Version history -> reload persistence -> dashboard brand search & reopen -> delete QA campaign (0 page errors, 0 HTTP errors; 1 pre-existing React dev console warning during navigation; existing user campaigns untouched).

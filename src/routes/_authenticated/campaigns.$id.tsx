@@ -49,7 +49,7 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/campaigns/$id")({
@@ -70,6 +70,10 @@ export const Route = createFileRoute("/_authenticated/campaigns/$id")({
 
 function CampaignWorkspace() {
   const { id } = Route.useParams();
+  return <CampaignWorkspaceContent key={id} id={id} />;
+}
+
+function CampaignWorkspaceContent({ id }: { id: string }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -102,6 +106,15 @@ function CampaignWorkspace() {
   const activeContent = drafts[active] ?? activeSection?.content;
   const isDirty = drafts[active] !== undefined;
   const dirtySections = SECTION_TYPES.filter((type) => drafts[type] !== undefined);
+
+  useEffect(() => {
+    if (dirtySections.length === 0) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirtySections.length]);
 
   const saveMutation = useMutation({
     mutationFn: (args: { sectionType: SectionType; content: unknown }) =>
@@ -139,10 +152,18 @@ function CampaignWorkspace() {
 
   const regenerateMutation = useMutation({
     mutationFn: (sectionType: SectionType) => regenerate({ data: { id, sectionType } }),
-    onSuccess: async (_result, sectionType) => {
+    onSuccess: async (result, sectionType) => {
       setDrafts((prev) => ({ ...prev, [sectionType]: undefined }));
-      await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
-      toast.success(`${SECTION_LABELS[sectionType]} regenerated`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["campaign", id] }),
+        queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
+        queryClient.invalidateQueries({ queryKey: ["section-versions", id, sectionType] }),
+      ]);
+      toast.success(`${SECTION_LABELS[sectionType]} regenerated`, {
+        description: result.isDemo
+          ? "Demo content — connect AI to generate live copy."
+          : "Previous version saved to history.",
+      });
     },
     onError: (error: Error) => toast.error("Regeneration failed", { description: error.message }),
   });
@@ -152,16 +173,22 @@ function CampaignWorkspace() {
       regenerateAssetFn({ data: { id, ...args } }),
     onMutate: (args) => setRegeneratingIndex(args.index),
     onSettled: () => setRegeneratingIndex(null),
-    onSuccess: async (_result, args) => {
+    onSuccess: async (result, args) => {
       setDrafts((prev) => ({ ...prev, [args.sectionType]: undefined }));
-      await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
-      await queryClient.invalidateQueries({
-        queryKey: ["section-versions", id, args.sectionType],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["campaign", id] }),
+        queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
+        queryClient.invalidateQueries({ queryKey: ["section-versions", id, args.sectionType] }),
+      ]);
       toast.success(
         args.sectionType === "ads"
           ? `Ad variation ${args.index + 1} regenerated`
           : `Social post regenerated`,
+        {
+          description: result.isDemo
+            ? "Demo content — connect AI to generate live copy."
+            : "Previous version saved to history.",
+        },
       );
     },
     onError: (error: Error) =>
@@ -170,11 +197,17 @@ function CampaignWorkspace() {
 
   const generateAllMutation = useMutation({
     mutationFn: () => generateAll({ data: { id } }),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       setDrafts({});
-      await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
-      await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
-      toast.success("Campaign generated");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["campaign", id] }),
+        queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
+        queryClient.invalidateQueries({ queryKey: ["profile"] }),
+        queryClient.invalidateQueries({ queryKey: ["section-versions", id] }),
+      ]);
+      toast.success("Campaign generated", {
+        description: result.isDemo ? "Demo content — connect AI to generate live copy." : undefined,
+      });
     },
     onError: (error: Error) => toast.error("Generation failed", { description: error.message }),
   });

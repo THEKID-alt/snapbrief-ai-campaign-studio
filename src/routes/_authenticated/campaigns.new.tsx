@@ -20,7 +20,7 @@ import {
 import { getProviderStatus } from "@/lib/director.functions";
 import { getProfile } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Save, Sparkles } from "lucide-react";
@@ -52,6 +52,7 @@ const STEPS = ["Product", "Objective", "Audience", "Style", "Review"] as const;
 function NewCampaign() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [brief, setBrief] = useState<CampaignBrief>(emptyBrief());
   const [images, setImages] = useState<UploadedImage[]>([]);
@@ -59,7 +60,7 @@ function NewCampaign() {
   const [busy, setBusy] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
-  const [imagesAttached, setImagesAttached] = useState(false);
+  const [attachedPaths, setAttachedPaths] = useState<string[]>([]);
 
   const fetchProfile = useServerFn(getProfile);
   const fetchProviders = useServerFn(getProviderStatus);
@@ -127,11 +128,12 @@ function NewCampaign() {
       id = (await create({ data: { brief: parsed.data } })).id;
       setCreatedId(id);
     }
-    if (images.length && !imagesAttached) {
+    const newImages = images.filter((img) => !attachedPaths.includes(img.storage_path));
+    if (newImages.length) {
       await attach({
         data: {
           campaignId: id,
-          images: images.map(({ storage_path, file_name, content_type, size_bytes }) => ({
+          images: newImages.map(({ storage_path, file_name, content_type, size_bytes }) => ({
             storage_path,
             file_name,
             content_type,
@@ -139,7 +141,7 @@ function NewCampaign() {
           })),
         },
       });
-      setImagesAttached(true);
+      setAttachedPaths((prev) => [...prev, ...newImages.map((img) => img.storage_path)]);
     }
     return id;
   };
@@ -149,6 +151,7 @@ function NewCampaign() {
     try {
       const id = await persistDraftCampaign();
       if (!id) return;
+      await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       toast.success("Campaign draft saved", {
         description: "You can generate or finish it anytime from your workspace.",
       });
@@ -166,6 +169,10 @@ function NewCampaign() {
       const id = await persistDraftCampaign();
       if (!id) return;
       const result = await generate({ data: { id } });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
+        queryClient.invalidateQueries({ queryKey: ["profile"] }),
+      ]);
       toast.success("Campaign generated", {
         description: result.isDemo ? "Demo content — connect AI to generate live copy." : undefined,
       });

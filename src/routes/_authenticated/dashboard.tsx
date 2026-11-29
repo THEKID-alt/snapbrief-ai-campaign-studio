@@ -95,13 +95,18 @@ function Dashboard() {
     onError: (error: Error) => toast.error("Could not rename", { description: error.message }),
   });
 
-  const campaigns = campaignsQuery.data ?? [];
+  const campaigns = useMemo(() => campaignsQuery.data ?? [], [campaignsQuery.data]);
   const filtered = useMemo(
     () =>
       campaigns.filter((campaign) => {
         const matchesStatus = status === "all" || campaign.status === status;
+        const query = search.trim().toLowerCase();
+        const product = campaign.product as { name?: string; brandName?: string } | null;
         const matchesSearch =
-          !search.trim() || campaign.name.toLowerCase().includes(search.trim().toLowerCase());
+          !query ||
+          campaign.name.toLowerCase().includes(query) ||
+          (product?.name?.toLowerCase().includes(query) ?? false) ||
+          (product?.brandName?.toLowerCase().includes(query) ?? false);
         return matchesStatus && matchesSearch;
       }),
     [campaigns, search, status],
