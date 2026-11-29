@@ -9,7 +9,20 @@ import type {
   StrategyContent,
   VideoContent,
 } from "@/lib/campaign-schema";
-import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  adVariationToMarkdown,
+  copyToClipboard,
+  socialPostToMarkdown,
+  videoSceneToMarkdown,
+} from "@/lib/export";
+import { Copy, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+async function copyAsset(label: string, text: string) {
+  const ok = await copyToClipboard(text);
+  if (ok) toast.success(`${label} copied`);
+  else toast.error("Copy failed — your browser blocked clipboard access");
+}
 
 /**
  * Editable views for every generated section. Each editor is fully controlled so
@@ -112,22 +125,37 @@ function AdsEditor({
           key={index}
           title={`Variation ${index + 1}`}
           action={
-            onRegenerateItem ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                disabled={busy}
-                onClick={() => onRegenerateItem(index)}
+                onClick={() =>
+                  void copyAsset(
+                    `Ad variation ${index + 1}`,
+                    adVariationToMarkdown(variation, index),
+                  )
+                }
               >
-                {regeneratingIndex === index ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="size-3.5" />
-                )}
-                Regenerate ad
+                <Copy className="size-3.5" /> Copy
               </Button>
-            ) : undefined
+              {onRegenerateItem && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => onRegenerateItem(index)}
+                >
+                  {regeneratingIndex === index ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="size-3.5" />
+                  )}
+                  Regenerate ad
+                </Button>
+              )}
+            </div>
           }
         >
           <TextField
@@ -204,22 +232,37 @@ function SocialEditor({
           key={index}
           title={post.platform || `Post ${index + 1}`}
           action={
-            onRegenerateItem ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                disabled={busy}
-                onClick={() => onRegenerateItem(index)}
+                onClick={() =>
+                  void copyAsset(
+                    post.platform ? `${post.platform} post` : `Post ${index + 1}`,
+                    socialPostToMarkdown(post),
+                  )
+                }
               >
-                {regeneratingIndex === index ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="size-3.5" />
-                )}
-                Regenerate post
+                <Copy className="size-3.5" /> Copy
               </Button>
-            ) : undefined
+              {onRegenerateItem && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => onRegenerateItem(index)}
+                >
+                  {regeneratingIndex === index ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="size-3.5" />
+                  )}
+                  Regenerate post
+                </Button>
+              )}
+            </div>
           }
         >
           <TextField
@@ -340,7 +383,22 @@ function VideoEditor({ content, onChange }: EditorProps<VideoContent>) {
       />
 
       {content.scenes.map((scene, index) => (
-        <Block key={index} title={`Scene ${index + 1}`}>
+        <Block
+          key={index}
+          title={`Scene ${index + 1}`}
+          action={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                void copyAsset(`Scene ${index + 1}`, videoSceneToMarkdown(scene, index))
+              }
+            >
+              <Copy className="size-3.5" /> Copy
+            </Button>
+          }
+        >
           <TextField
             label="Timecode"
             id={`scene-${index}-time`}
@@ -463,17 +521,19 @@ function LandingEditor({ content, onChange }: EditorProps<LandingContent>) {
                 })
               }
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Remove benefit ${index + 1}`}
-              onClick={() =>
-                onChange({ ...content, benefits: content.benefits.filter((_, i) => i !== index) })
-              }
-            >
-              <Trash2 className="size-4" />
-            </Button>
+            {content.benefits.length > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove benefit ${index + 1}`}
+                onClick={() =>
+                  onChange({ ...content, benefits: content.benefits.filter((_, i) => i !== index) })
+                }
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            )}
           </div>
         ))}
         <Button
@@ -514,16 +574,18 @@ function LandingEditor({ content, onChange }: EditorProps<LandingContent>) {
                 })
               }
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                onChange({ ...content, features: content.features.filter((_, i) => i !== index) })
-              }
-            >
-              <Trash2 className="size-4" /> Remove feature
-            </Button>
+            {content.features.length > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  onChange({ ...content, features: content.features.filter((_, i) => i !== index) })
+                }
+              >
+                <Trash2 className="size-4" /> Remove feature
+              </Button>
+            )}
           </div>
         ))}
         <Button
@@ -576,16 +638,18 @@ function LandingEditor({ content, onChange }: EditorProps<LandingContent>) {
                 })
               }
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                onChange({ ...content, faq: content.faq.filter((_, i) => i !== index) })
-              }
-            >
-              <Trash2 className="size-4" /> Remove question
-            </Button>
+            {content.faq.length > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  onChange({ ...content, faq: content.faq.filter((_, i) => i !== index) })
+                }
+              >
+                <Trash2 className="size-4" /> Remove question
+              </Button>
+            )}
           </div>
         ))}
         <Button

@@ -49,6 +49,7 @@ export function AskSnapBrief({ campaignId }: { campaignId: string }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["campaign-messages", campaignId] }),
         queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] }),
+        queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
         queryClient.invalidateQueries({ queryKey: ["assets", campaignId] }),
         queryClient.invalidateQueries({ queryKey: ["next-steps", campaignId] }),
       ]);
@@ -67,10 +68,6 @@ export function AskSnapBrief({ campaignId }: { campaignId: string }) {
 
   const messages = (messagesQuery.data ?? []) as MessageRow[];
   const pending = mutation.isPending;
-
-  useEffect(() => {
-    textareaRef.current?.focus();
-  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -103,9 +100,14 @@ export function AskSnapBrief({ campaignId }: { campaignId: string }) {
             <Skeleton className="h-16 rounded-lg" />
           </>
         ) : messagesQuery.isError ? (
-          <p className="text-sm text-destructive">
-            {(messagesQuery.error as Error).message || "Could not load the conversation."}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p className="text-destructive">
+              {(messagesQuery.error as Error).message || "Could not load the conversation."}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => messagesQuery.refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : messages.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-sm font-medium">Tell SnapBrief what to change.</p>

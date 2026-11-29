@@ -204,6 +204,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
         queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
         queryClient.invalidateQueries({ queryKey: ["profile"] }),
         queryClient.invalidateQueries({ queryKey: ["section-versions", id] }),
+        queryClient.invalidateQueries({ queryKey: ["next-steps", id] }),
       ]);
       toast.success("Campaign generated", {
         description: result.isDemo ? "Demo content — connect AI to generate live copy." : undefined,

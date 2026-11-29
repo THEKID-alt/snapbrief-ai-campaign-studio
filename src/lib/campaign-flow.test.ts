@@ -8,6 +8,12 @@ import {
   WHATSAPP_BUSINESS_ADAPTER,
   countSectionAssets,
 } from "./channels/registry";
+import {
+  adVariationToMarkdown,
+  campaignToMarkdown,
+  socialPostToMarkdown,
+  videoSceneToMarkdown,
+} from "./export";
 
 const validBrief = {
   name: "Aurora Launch",
@@ -106,4 +112,60 @@ test("tracks channel asset counts and keeps WhatsApp Business as an unconfigured
 test("system prompt keeps user-provided business data as the source of truth without fabricating facts", () => {
   assert.ok(SYSTEM_PROMPT.includes("single source of truth"));
   assert.ok(SYSTEM_PROMPT.includes("Never fabricate unprovided business facts"));
+});
+
+test("formats individual assets and campaign export with brand details", () => {
+  const adMd = adVariationToMarkdown(
+    {
+      headline: "Sleep calmly",
+      primaryText: "Zero melatonin.",
+      description: "Organic tea",
+      cta: "Shop",
+    },
+    0,
+  );
+  assert.ok(adMd.includes("### Variation 1"));
+  assert.ok(adMd.includes("**Headline:** Sleep calmly"));
+
+  const postMd = socialPostToMarkdown({
+    platform: "Instagram",
+    hook: "Wind down",
+    content: "Brew a cup.",
+    hashtags: "#sleep",
+    notes: "Reel",
+  });
+  assert.ok(postMd.includes("### Instagram"));
+  assert.ok(postMd.includes("**Hook:** Wind down"));
+
+  const sceneMd = videoSceneToMarkdown(
+    {
+      timecode: "0:00-0:03",
+      visual: "Pouring tea",
+      camera: "Close-up",
+      onScreenText: "Rest easy",
+      voiceover: "Unwind.",
+    },
+    0,
+  );
+  assert.ok(sceneMd.includes("**0:00-0:03**"));
+  assert.ok(sceneMd.includes("Voiceover: Unwind."));
+
+  const brief = campaignBriefSchema.parse(validBrief);
+  const exported = campaignToMarkdown(
+    {
+      id: "00000000-0000-0000-0000-000000000001",
+      name: brief.name,
+      status: "ready",
+      product: brief.product,
+      objective: brief.objective,
+      audience: brief.audience,
+      style: brief.style,
+      is_demo: false,
+      generated_at: "2026-11-29T00:00:00Z",
+      created_at: "2026-11-29T00:00:00Z",
+      updated_at: "2026-11-29T00:00:00Z",
+    },
+    [],
+  );
+  assert.ok(exported.includes("Brand: Aurora Botanicals"));
 });

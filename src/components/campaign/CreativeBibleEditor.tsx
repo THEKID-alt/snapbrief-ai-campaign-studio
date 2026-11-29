@@ -6,7 +6,7 @@ import { creativeBibleSchema, type CreativeBible } from "@/lib/intelligence-sche
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, Loader2, RotateCcw, Save } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 /**
@@ -28,17 +28,20 @@ export function CreativeBibleEditor({
     return parsed.success ? parsed.data : creativeBibleSchema.parse({});
   }, [creativeBible]);
 
-  const [form, setForm] = useState<CreativeBible>(initial);
-  useEffect(() => setForm(initial), [initial]);
-
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const [draft, setDraft] = useState<CreativeBible | null>(null);
+  const form = draft ?? initial;
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(initial);
   const set = <K extends keyof CreativeBible>(key: K, value: CreativeBible[K]) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setDraft((prev) => ({ ...(prev ?? initial), [key]: value }));
 
   const mutation = useMutation({
     mutationFn: () => save({ data: { id: campaignId, creativeBible: form } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
+      setDraft(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] }),
+        queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
+      ]);
       toast.success("Creative Bible saved");
     },
     onError: (error: Error) => toast.error("Could not save", { description: error.message }),
@@ -57,7 +60,7 @@ export function CreativeBibleEditor({
           </p>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => setForm(initial)} disabled={!dirty}>
+          <Button size="sm" variant="outline" onClick={() => setDraft(null)} disabled={!dirty}>
             <RotateCcw className="size-4" /> Reset
           </Button>
           <Button

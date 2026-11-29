@@ -53,8 +53,17 @@ export function NextSteps({ campaignId, onGenerateAll, onSection, onReview, onAs
           <Skeleton className="h-16 rounded-lg" />
         </div>
       ) : query.isError ? (
-        <p className="mt-3 text-sm text-destructive">
-          {(query.error as Error).message || "Could not load recommendations."}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p className="text-destructive">
+            {(query.error as Error).message || "Could not load recommendations."}
+          </p>
+          <Button size="sm" variant="outline" onClick={() => query.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : (query.data?.steps ?? []).length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          You're all caught up on this campaign's next steps.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
