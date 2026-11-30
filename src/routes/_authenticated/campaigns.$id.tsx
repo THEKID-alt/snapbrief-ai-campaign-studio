@@ -7,6 +7,16 @@ import { NextSteps } from "@/components/campaign/NextSteps";
 import { SectionEditor } from "@/components/workspace/SectionEditor";
 import { SectionImprove } from "@/components/workspace/SectionImprove";
 import { CampaignNav } from "@/components/campaign/CampaignNav";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -19,12 +29,13 @@ import {
 } from "@/lib/campaign-schema";
 import {
   generateCampaignContent,
+  generateMissingCampaignSections,
   getCampaign,
   regenerateCampaignAsset,
   regenerateCampaignSection,
   updateCampaignSection,
 } from "@/lib/campaigns.functions";
-import { countSectionAssets } from "@/lib/channels/registry";
+import { countSectionAssets, getMissingSections } from "@/lib/channels/registry";
 import { getProviderStatus } from "@/lib/director.functions";
 import {
   campaignToMarkdown,
@@ -35,7 +46,7 @@ import {
 } from "@/lib/export";
 import { getProfile } from "@/lib/profile.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
@@ -44,12 +55,13 @@ import {
   Copy,
   Download,
   Loader2,
+  PlusCircle,
   RefreshCw,
   Save,
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/campaigns/$id")({
@@ -84,6 +96,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   const regenerate = useServerFn(regenerateCampaignSection);
   const regenerateAssetFn = useServerFn(regenerateCampaignAsset);
   const generateAll = useServerFn(generateCampaignContent);
+  const generateMissing = useServerFn(generateMissingCampaignSections);
 
   const campaignQuery = useQuery({
     queryKey: ["campaign", id],
@@ -96,6 +109,11 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   const [active, setActive] = useState<SectionType>("strategy");
   const [drafts, setDrafts] = useState<Partial<Record<SectionType, unknown>>>({});
   const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
+  const [generationError, setGenerationError] = useState<{
+    action: string;
+    message: string;
+    retry: () => void;
+  } | null>(null);
 
   const detail = campaignQuery.data;
   const sections = detail?.sections ?? [];
@@ -106,15 +124,13 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   const activeContent = drafts[active] ?? activeSection?.content;
   const isDirty = drafts[active] !== undefined;
   const dirtySections = SECTION_TYPES.filter((type) => drafts[type] !== undefined);
+  const missingSections = getMissingSections(sections.map((s) => s.section_type));
 
-  useEffect(() => {
-    if (dirtySections.length === 0) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirtySections.length]);
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: () => dirtySections.length > 0,
+    enableBeforeUnload: () => dirtySections.length > 0,
+    withResolver: true,
+  });
 
   const saveMutation = useMutation({
     mutationFn: (args: { sectionType: SectionType; content: unknown }) =>
@@ -152,6 +168,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
 
   const regenerateMutation = useMutation({
     mutationFn: (sectionType: SectionType) => regenerate({ data: { id, sectionType } }),
+    onMutate: () => setGenerationError(null),
     onSuccess: async (result, sectionType) => {
       setDrafts((prev) => ({ ...prev, [sectionType]: undefined }));
       await Promise.all([
@@ -165,13 +182,23 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
           : "Previous version saved to history.",
       });
     },
-    onError: (error: Error) => toast.error("Regeneration failed", { description: error.message }),
+    onError: (error: Error, sectionType) => {
+      setGenerationError({
+        action: `Regenerating ${SECTION_LABELS[sectionType]}`,
+        message: error.message,
+        retry: () => regenerateMutation.mutate(sectionType),
+      });
+      toast.error("Regeneration failed", { description: error.message });
+    },
   });
 
   const regenerateAssetMutation = useMutation({
     mutationFn: (args: { sectionType: "ads" | "social"; index: number }) =>
       regenerateAssetFn({ data: { id, ...args } }),
-    onMutate: (args) => setRegeneratingIndex(args.index),
+    onMutate: (args) => {
+      setGenerationError(null);
+      setRegeneratingIndex(args.index);
+    },
     onSettled: () => setRegeneratingIndex(null),
     onSuccess: async (result, args) => {
       setDrafts((prev) => ({ ...prev, [args.sectionType]: undefined }));
@@ -191,12 +218,22 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
         },
       );
     },
-    onError: (error: Error) =>
-      toast.error("Asset regeneration failed", { description: error.message }),
+    onError: (error: Error, args) => {
+      setGenerationError({
+        action:
+          args.sectionType === "ads"
+            ? `Regenerating Ad variation ${args.index + 1}`
+            : `Regenerating Social post ${args.index + 1}`,
+        message: error.message,
+        retry: () => regenerateAssetMutation.mutate(args),
+      });
+      toast.error("Asset regeneration failed", { description: error.message });
+    },
   });
 
   const generateAllMutation = useMutation({
     mutationFn: () => generateAll({ data: { id } }),
+    onMutate: () => setGenerationError(null),
     onSuccess: async (result) => {
       setDrafts({});
       await Promise.all([
@@ -210,15 +247,69 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
         description: result.isDemo ? "Demo content — connect AI to generate live copy." : undefined,
       });
     },
-    onError: (error: Error) => toast.error("Generation failed", { description: error.message }),
+    onError: (error: Error) => {
+      setGenerationError({
+        action: "Generating full campaign",
+        message: error.message,
+        retry: () => generateAllMutation.mutate(),
+      });
+      toast.error("Generation failed", { description: error.message });
+    },
+  });
+
+  const generateMissingMutation = useMutation({
+    mutationFn: () => generateMissing({ data: { id } }),
+    onMutate: () => setGenerationError(null),
+    onSuccess: async (result) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["campaign", id] }),
+        queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
+        queryClient.invalidateQueries({ queryKey: ["profile"] }),
+        queryClient.invalidateQueries({ queryKey: ["next-steps", id] }),
+      ]);
+      if (result.generated.length === 0) {
+        toast.success("All campaign channels are already generated.");
+        return;
+      }
+      toast.success(
+        `Generated ${result.generated.length} missing channel${result.generated.length === 1 ? "" : "s"}`,
+        {
+          description: result.isDemo
+            ? "Demo content — existing channels and edits were kept untouched."
+            : "Existing channels and unsaved edits were kept untouched.",
+        },
+      );
+    },
+    onError: (error: Error) => {
+      setGenerationError({
+        action: "Generating missing assets",
+        message: error.message,
+        retry: () => generateMissingMutation.mutate(),
+      });
+      toast.error("Could not generate missing assets", { description: error.message });
+    },
   });
 
   const anyBusy =
     generateAllMutation.isPending ||
+    generateMissingMutation.isPending ||
     saveMutation.isPending ||
     saveAllMutation.isPending ||
     regenerateMutation.isPending ||
     regenerateAssetMutation.isPending;
+
+  const handleGenerateAll = () => {
+    if (
+      dirtySections.length > 0 &&
+      !window.confirm(
+        `Regenerate all channels and discard unsaved edits in ${dirtySections
+          .map((s) => SECTION_LABELS[s])
+          .join(", ")}?`,
+      )
+    )
+      return;
+    generateAllMutation.mutate();
+  };
 
   if (campaignQuery.isLoading) {
     return (
@@ -329,17 +420,21 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
             <Button variant="outline" onClick={exportAll} disabled={sections.length === 0}>
               <Download className="size-4" /> Export campaign
             </Button>
-            <Button
-              onClick={() => {
-                if (
-                  Object.values(drafts).some((value) => value !== undefined) &&
-                  !window.confirm("Regenerate all and discard unsaved edits?")
-                )
-                  return;
-                generateAllMutation.mutate();
-              }}
-              disabled={anyBusy}
-            >
+            {sections.length > 0 && missingSections.length > 0 && (
+              <Button
+                variant="secondary"
+                onClick={() => generateMissingMutation.mutate()}
+                disabled={anyBusy}
+              >
+                {generateMissingMutation.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <PlusCircle className="size-4" />
+                )}
+                Generate missing assets ({missingSections.length})
+              </Button>
+            )}
+            <Button onClick={handleGenerateAll} disabled={anyBusy}>
               {generateAllMutation.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
@@ -351,6 +446,54 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
         </div>
 
         {isDemo && <DemoNotice className="mt-6" />}
+
+        {generationError && !anyBusy && (
+          <div
+            role="alert"
+            className="mt-6 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+              <div className="space-y-1">
+                <p className="font-semibold text-foreground">{generationError.action} failed</p>
+                <p className="text-muted-foreground">{generationError.message}</p>
+                <p className="text-xs text-muted-foreground">
+                  Your brief, saved sections, and unsaved edits are still intact.{" "}
+                  {!aiConfigured ? (
+                    <>
+                      No live AI key is configured — check{" "}
+                      <Link to="/providers" className="underline">
+                        AI providers
+                      </Link>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      If this persists, verify your key in{" "}
+                      <Link to="/providers" className="underline">
+                        AI providers
+                      </Link>
+                      .
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={generationError.retry}
+                disabled={anyBusy}
+              >
+                <RefreshCw className="size-4" /> Try again
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setGenerationError(null)}>
+                Dismiss
+              </Button>
+            </div>
+          </div>
+        )}
 
         {(campaign.status === "error" || campaign.status === "generating") &&
           !generateAllMutation.isPending && (
@@ -367,28 +510,46 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                       : "Last generation did not finish."}
                   </span>{" "}
                   Your brief and any saved sections are intact.
+                  {!aiConfigured && (
+                    <>
+                      {" "}
+                      Check{" "}
+                      <Link to="/providers" className="underline">
+                        AI providers
+                      </Link>{" "}
+                      for live setup.
+                    </>
+                  )}
                 </p>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => generateAllMutation.mutate()}
-                disabled={anyBusy}
-              >
-                <RefreshCw className="size-4" /> Retry generation
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {sections.length > 0 && missingSections.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => generateMissingMutation.mutate()}
+                    disabled={anyBusy}
+                  >
+                    <PlusCircle className="size-4" /> Generate missing ({missingSections.length})
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={handleGenerateAll} disabled={anyBusy}>
+                  <RefreshCw className="size-4" /> Retry generation
+                </Button>
+              </div>
             </div>
           )}
 
-        {generateAllMutation.isPending && (
+        {(generateAllMutation.isPending || generateMissingMutation.isPending) && (
           <div
             role="status"
             className="mt-6 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"
           >
             <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
             <p>
-              Generating strategy, paid ads, social posts, email, video storyboard, and landing page
-              copy…
+              {generateMissingMutation.isPending
+                ? `Generating missing channels (${missingSections.map((s) => SECTION_LABELS[s]).join(", ")}) without overwriting your existing edits…`
+                : "Generating strategy, paid ads, social posts, email, video storyboard, and landing page copy…"}
             </p>
           </div>
         )}
@@ -438,11 +599,15 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                   const content = drafts[type] ?? sectionByType.get(type)?.content;
                   const assetCount = countSectionAssets(type, content);
                   const tabDirty = drafts[type] !== undefined;
+                  const isMissing = !sectionByType.has(type);
                   return (
-                    <TabsTrigger key={type} value={type} disabled={!sectionByType.has(type)}>
+                    <TabsTrigger key={type} value={type}>
                       {SECTION_LABELS[type]}
                       {assetCount !== null && (
                         <span className="ml-1.5 text-xs text-muted-foreground">({assetCount})</span>
+                      )}
+                      {isMissing && (
+                        <span className="ml-1.5 text-[11px] text-muted-foreground">· missing</span>
                       )}
                       {tabDirty && (
                         <span
@@ -472,7 +637,14 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setDrafts((prev) => ({ ...prev, [active]: undefined }))}
+                onClick={() => {
+                  if (
+                    isDirty &&
+                    !window.confirm(`Discard unsaved edits in ${SECTION_LABELS[active]}?`)
+                  )
+                    return;
+                  setDrafts((prev) => ({ ...prev, [active]: undefined }));
+                }}
                 disabled={!isDirty}
               >
                 Reset
@@ -495,14 +667,15 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                 ) : (
                   <RefreshCw className="size-4" />
                 )}
-                Regenerate section
+                {activeSection ? "Regenerate section" : `Generate ${SECTION_LABELS[active]}`}
               </Button>
-              <Button size="sm" variant="ghost" onClick={copySection}>
+              <Button size="sm" variant="ghost" onClick={copySection} disabled={!activeContent}>
                 <Copy className="size-4" /> Copy
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
+                disabled={!activeContent}
                 onClick={() => {
                   downloadTextFile(
                     `${slugify(campaign.name)}-${active}.md`,
@@ -534,6 +707,8 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                   section={active}
                   content={activeContent}
                   onChange={(next) => setDrafts((prev) => ({ ...prev, [active]: next }))}
+                  isDirty={isDirty}
+                  campaignSlug={slugify(campaign.name)}
                   busy={anyBusy}
                   regeneratingIndex={regeneratingIndex}
                   onRegenerateItem={
@@ -558,8 +733,35 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                   }
                 />
               ) : (
-                <div className="card-surface p-8 text-center text-sm text-muted-foreground">
-                  This section hasn't been generated yet.
+                <div className="card-surface p-8 text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    {SECTION_LABELS[active]} hasn't been generated yet.
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Generate only the missing channels without overwriting your existing edits.
+                  </p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => generateMissingMutation.mutate()}
+                      disabled={anyBusy}
+                    >
+                      {generateMissingMutation.isPending ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <PlusCircle className="size-4" />
+                      )}
+                      Generate missing assets ({missingSections.length})
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => regenerateMutation.mutate(active)}
+                      disabled={anyBusy}
+                    >
+                      Generate only {SECTION_LABELS[active]}
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
@@ -569,7 +771,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
           <NextSteps
             campaignId={id}
-            onGenerateAll={() => generateAllMutation.mutate()}
+            onGenerateAll={handleGenerateAll}
             onSection={(section) => {
               setActive(section);
               scrollToId("campaign-sections");
@@ -603,6 +805,60 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
           />
         </div>
       </div>
+
+      <AlertDialog
+        open={navigationBlocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && navigationBlocker.status === "blocked") navigationBlocker.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>You have unsaved edits</AlertDialogTitle>
+            <AlertDialogDescription>
+              Unsaved changes in {dirtySections.map((type) => SECTION_LABELS[type]).join(", ")} will
+              be lost if you leave without saving.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-wrap gap-2">
+            <AlertDialogCancel
+              onClick={() => {
+                if (navigationBlocker.status === "blocked") navigationBlocker.reset();
+              }}
+            >
+              Stay & keep editing
+            </AlertDialogCancel>
+            <Button
+              variant="secondary"
+              disabled={saveAllMutation.isPending}
+              onClick={async () => {
+                try {
+                  await saveAllMutation.mutateAsync();
+                  if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+                } catch {
+                  // Error toast is already displayed by saveAllMutation.
+                }
+              }}
+            >
+              {saveAllMutation.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              Save all & leave
+            </Button>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                setDrafts({});
+                if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+              }}
+            >
+              Discard & leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

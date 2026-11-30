@@ -1,4 +1,4 @@
-import type { SectionType } from "@/lib/campaign-schema";
+import { SECTION_TYPES, type SectionType } from "@/lib/campaign-schema";
 
 /**
  * Channel registry and distribution adapter boundary.
@@ -14,6 +14,7 @@ export type ChannelGranularity = "single" | "multi";
 export type CampaignChannelDescriptor = {
   id: SectionType;
   label: string;
+  formatLabel: string;
   group: "foundation" | "channel";
   granularity: ChannelGranularity;
   supportsPerAssetRegenerate: boolean;
@@ -24,6 +25,7 @@ export const CAMPAIGN_CHANNELS: readonly CampaignChannelDescriptor[] = [
   {
     id: "strategy",
     label: "Strategy",
+    formatLabel: "Campaign brief",
     group: "foundation",
     granularity: "single",
     supportsPerAssetRegenerate: false,
@@ -32,6 +34,7 @@ export const CAMPAIGN_CHANNELS: readonly CampaignChannelDescriptor[] = [
   {
     id: "ads",
     label: "Ads",
+    formatLabel: "Paid ad variation",
     group: "channel",
     granularity: "multi",
     supportsPerAssetRegenerate: true,
@@ -40,6 +43,7 @@ export const CAMPAIGN_CHANNELS: readonly CampaignChannelDescriptor[] = [
   {
     id: "social",
     label: "Social",
+    formatLabel: "Social post",
     group: "channel",
     granularity: "multi",
     supportsPerAssetRegenerate: true,
@@ -48,6 +52,7 @@ export const CAMPAIGN_CHANNELS: readonly CampaignChannelDescriptor[] = [
   {
     id: "email",
     label: "Email",
+    formatLabel: "Marketing email",
     group: "channel",
     granularity: "single",
     supportsPerAssetRegenerate: false,
@@ -56,6 +61,7 @@ export const CAMPAIGN_CHANNELS: readonly CampaignChannelDescriptor[] = [
   {
     id: "video",
     label: "Video",
+    formatLabel: "Storyboard scene",
     group: "channel",
     granularity: "multi",
     supportsPerAssetRegenerate: false,
@@ -64,6 +70,7 @@ export const CAMPAIGN_CHANNELS: readonly CampaignChannelDescriptor[] = [
   {
     id: "landing",
     label: "Landing Page",
+    formatLabel: "Landing page copy",
     group: "channel",
     granularity: "single",
     supportsPerAssetRegenerate: false,
@@ -117,4 +124,30 @@ export function countSectionAssets(section: SectionType, content: unknown): numb
   if (section === "social" && Array.isArray(record["posts"])) return record["posts"].length;
   if (section === "video" && Array.isArray(record["scenes"])) return record["scenes"].length;
   return null;
+}
+
+/** Returns channel types that have not been generated yet, keeping strategy first. */
+export function getMissingSections(existingTypes: ReadonlyArray<string>): SectionType[] {
+  const present = new Set(existingTypes);
+  return SECTION_TYPES.filter((type) => !present.has(type));
+}
+
+/** Summarizes generated channel coverage and total editable assets for a campaign. */
+export function summarizeCampaignAssets(
+  sections: ReadonlyArray<{ section_type: string; content: unknown }>,
+): { generatedChannels: number; totalChannels: number; totalAssets: number } {
+  const seen = new Set<SectionType>();
+  let totalAssets = 0;
+  for (const row of sections) {
+    const type = row.section_type as SectionType;
+    if (!SECTION_TYPES.includes(type) || seen.has(type)) continue;
+    seen.add(type);
+    const multiCount = countSectionAssets(type, row.content);
+    totalAssets += multiCount ?? 1;
+  }
+  return {
+    generatedChannels: seen.size,
+    totalChannels: SECTION_TYPES.length,
+    totalAssets,
+  };
 }

@@ -7,7 +7,10 @@ import {
   CHANNEL_DISTRIBUTION_ADAPTERS,
   WHATSAPP_BUSINESS_ADAPTER,
   countSectionAssets,
+  getMissingSections,
+  summarizeCampaignAssets,
 } from "./channels/registry";
+import { generateMissingSections } from "./ai/generator.server";
 import {
   adVariationToMarkdown,
   campaignToMarkdown,
@@ -168,4 +171,33 @@ test("formats individual assets and campaign export with brand details", () => {
     [],
   );
   assert.ok(exported.includes("Brand: Aurora Botanicals"));
+});
+
+test("detects missing campaign sections in generation order and summarizes channel asset totals", () => {
+  assert.deepEqual(getMissingSections(["ads", "email"]), [
+    "strategy",
+    "social",
+    "video",
+    "landing",
+  ]);
+  assert.deepEqual(getMissingSections([...SECTION_TYPES]), []);
+
+  const summary = summarizeCampaignAssets([
+    { section_type: "strategy", content: { concept: "Rest" } },
+    { section_type: "ads", content: { variations: [{}, {}, {}] } },
+    { section_type: "social", content: { posts: [{}, {}] } },
+    { section_type: "email", content: { subject: "Hello" } },
+  ]);
+  assert.deepEqual(summary, {
+    generatedChannels: 4,
+    totalChannels: 6,
+    totalAssets: 7,
+  });
+});
+
+test("generateMissingSections returns immediately without calling a provider when nothing is missing", async () => {
+  const brief = campaignBriefSchema.parse(validBrief);
+  const result = await generateMissingSections([], brief);
+  assert.deepEqual(result.sections, []);
+  assert.equal(result.isDemo, false);
 });

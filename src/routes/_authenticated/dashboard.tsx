@@ -21,7 +21,17 @@ import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, MoreHorizontal, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  Copy,
+  Layers,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -46,6 +56,22 @@ const statusStyles: Record<string, string> = {
   ready: "bg-success/15 text-success",
   error: "bg-destructive/10 text-destructive",
 };
+
+const statusLabels: Record<string, string> = {
+  draft: "Draft",
+  generating: "Interrupted",
+  ready: "Ready",
+  error: "Needs attention",
+};
+
+function formatUpdatedAt(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 function Dashboard() {
   const { user } = useAuth();
@@ -226,11 +252,11 @@ function Dashboard() {
                     <div className="flex items-start justify-between gap-2">
                       <span
                         className={cn(
-                          "rounded-full px-2.5 py-1 text-xs font-semibold capitalize",
+                          "rounded-full px-2.5 py-1 text-xs font-semibold",
                           statusStyles[campaign.status] ?? "bg-muted text-muted-foreground",
                         )}
                       >
-                        {campaign.status}
+                        {statusLabels[campaign.status] ?? campaign.status}
                       </span>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -292,8 +318,35 @@ function Dashboard() {
                       {product?.name ?? "Untitled product"}
                     </p>
 
-                    <div className="mt-auto flex items-center justify-between pt-4 text-xs text-muted-foreground">
-                      <span>Updated {new Date(campaign.updated_at).toLocaleDateString()}</span>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Layers className="size-3.5" />
+                        {campaign.section_count === 0
+                          ? "No assets generated yet"
+                          : `${campaign.section_count}/${campaign.total_sections} channels · ${campaign.asset_count} asset${campaign.asset_count === 1 ? "" : "s"}`}
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-1"
+                        title={new Date(campaign.updated_at).toLocaleString()}
+                      >
+                        <Clock className="size-3.5" />
+                        Updated {formatUpdatedAt(campaign.updated_at)}
+                      </span>
+                    </div>
+
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                      <Button asChild size="sm" variant="outline">
+                        <Link to="/campaigns/$id" params={{ id: campaign.id }}>
+                          {campaign.status === "error" || campaign.status === "generating"
+                            ? "Resume & retry"
+                            : campaign.section_count === 0
+                              ? "Generate assets"
+                              : campaign.section_count < campaign.total_sections
+                                ? "Finish missing"
+                                : "Open workspace"}
+                          <ArrowRight className="size-3.5" />
+                        </Link>
+                      </Button>
                       {campaign.is_demo && <DemoBadge />}
                     </div>
                   </div>

@@ -90,6 +90,62 @@ export async function generateCampaign(
   };
 }
 
+/** Generates only the requested missing sections without overwriting existing ones. */
+export async function generateMissingSections(
+  missingTypes: readonly SectionType[],
+  brief: CampaignBrief,
+  existingStrategy?: unknown,
+  extraContext?: string,
+): Promise<GenerationResult> {
+  if (missingTypes.length === 0) {
+    return {
+      isDemo: false,
+      notice: "All campaign channels are already generated.",
+      sections: [],
+    };
+  }
+
+  const provider = resolveTextProvider();
+  if (!provider) {
+    return {
+      isDemo: true,
+      notice: DEMO_NOTICE,
+      sections: missingTypes.map((sectionType) => ({
+        sectionType,
+        content: demoSection(sectionType, brief),
+        isDemo: true,
+      })),
+    };
+  }
+
+  const generated: GeneratedSection[] = [];
+  let strategyContext = existingStrategy;
+
+  if (missingTypes.includes("strategy")) {
+    const strategy = await generateOne(provider, "strategy", brief, undefined, extraContext);
+    strategyContext = strategy;
+    generated.push({ sectionType: "strategy", content: strategy, isDemo: false });
+  }
+
+  const remaining = missingTypes.filter((s) => s !== "strategy");
+  if (remaining.length > 0) {
+    const restResults = await Promise.all(
+      remaining.map(async (sectionType) => ({
+        sectionType,
+        content: await generateOne(provider, sectionType, brief, strategyContext, extraContext),
+        isDemo: false,
+      })),
+    );
+    generated.push(...restResults);
+  }
+
+  return {
+    isDemo: false,
+    notice: `Generated ${generated.length} missing channel${generated.length === 1 ? "" : "s"} with live AI (${provider.model}).`,
+    sections: generated,
+  };
+}
+
 /** Regenerates a single section using the saved campaign context. */
 export async function regenerateSection(
   section: SectionType,

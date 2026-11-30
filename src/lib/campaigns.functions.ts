@@ -13,6 +13,7 @@ import {
   type AdVariation,
   type SocialPost,
 } from "./campaign-schema";
+import { getMissingSections, summarizeCampaignAssets } from "./channels/registry";
 
 /**
  * All campaign reads/writes go through these authenticated server functions.
@@ -63,7 +64,35 @@ export const listCampaigns = createServerFn({ method: "GET" })
 
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const campaigns = rows ?? [];
+    if (campaigns.length === 0) return [];
+
+    const { data: sectionRows, error: sectionsError } = await context.supabase
+      .from("campaign_sections")
+      .select("campaign_id, section_type, content")
+      .eq("user_id", context.userId)
+      .in(
+        "campaign_id",
+        campaigns.map((c) => c.id),
+      );
+    if (sectionsError) throw new Error(sectionsError.message);
+
+    const byCampaign = new Map<string, Array<{ section_type: string; content: unknown }>>();
+    for (const row of sectionRows ?? []) {
+      const list = byCampaign.get(row.campaign_id) ?? [];
+      list.push(row);
+      byCampaign.set(row.campaign_id, list);
+    }
+
+    return campaigns.map((campaign) => {
+      const summary = summarizeCampaignAssets(byCampaign.get(campaign.id) ?? []);
+      return {
+        ...campaign,
+        section_count: summary.generatedChannels,
+        total_sections: summary.totalChannels,
+        asset_count: summary.totalAssets,
+      };
+    });
   });
 
 export const getCampaign = createServerFn({ method: "GET" })
@@ -402,6 +431,123 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
         .update({ status: "error" })
         .eq("id", data.id)
         .eq("user_id", userId);
+      throw new Error(aiErrorMessage(generationError));
+    }
+  });
+
+export const generateMissingCampaignSections = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => idSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { generateMissingSections, aiErrorMessage } = await import("./ai/generator.server");
+    const { generationContextFor } = await import("./ai/context.server");
+
+    const { data: campaign, error } = await supabase
+      .from("campaigns")
+      .select("*")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!campaign) throw new Error("Campaign not found");
+
+    const { data: existingSections, error: existingError } = await supabase
+      .from("campaign_sections")
+      .select("section_type, content")
+      .eq("campaign_id", data.id)
+      .eq("user_id", userId);
+    if (existingError) throw new Error(existingError.message);
+
+    const existing = existingSections ?? [];
+    const missingTypes = getMissingSections(existing.map((row) => row.section_type));
+    if (missingTypes.length === 0) {
+      if (campaign.status !== "ready") {
+        await supabase
+          .from("campaigns")
+          .update({ status: "ready", updated_at: new Date().toISOString() })
+          .eq("id", data.id)
+          .eq("user_id", userId);
+      }
+      return {
+        generated: [],
+        isDemo: campaign.is_demo,
+        notice: "All channels are already present.",
+      };
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("ai_credits_used, ai_credits_limit")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profile && profile.ai_credits_used >= profile.ai_credits_limit) {
+      throw new Error("You have reached your generation limit for this plan.");
+    }
+
+    const brief: CampaignBrief = {
+      name: campaign.name,
+      product: campaign.product as CampaignBrief["product"],
+      objective: campaign.objective as CampaignBrief["objective"],
+      audience: campaign.audience as CampaignBrief["audience"],
+      style: campaign.style as CampaignBrief["style"],
+    };
+    const existingStrategy = existing.find((row) => row.section_type === "strategy")?.content;
+
+    try {
+      const result = await generateMissingSections(
+        missingTypes,
+        brief,
+        existingStrategy,
+        await generationContextFor(supabase, campaign, userId),
+      );
+
+      if (result.sections.length > 0) {
+        const { error: insertError } = await supabase.from("campaign_sections").upsert(
+          result.sections.map((s) => ({
+            campaign_id: data.id,
+            user_id: userId,
+            section_type: s.sectionType,
+            content: s.content as Json,
+            is_demo: s.isDemo,
+          })),
+          { onConflict: "campaign_id,section_type" },
+        );
+        if (insertError) throw new Error(insertError.message);
+      }
+
+      const { error: readyError } = await supabase
+        .from("campaigns")
+        .update({
+          status: "ready",
+          generated_at: campaign.generated_at ?? new Date().toISOString(),
+        })
+        .eq("id", data.id)
+        .eq("user_id", userId);
+      if (readyError) throw new Error(readyError.message);
+
+      await syncCampaignTimestampAndDemo(supabase, data.id, userId);
+
+      if (profile) {
+        await supabase
+          .from("profiles")
+          .update({ ai_credits_used: profile.ai_credits_used + 1 })
+          .eq("id", userId);
+      }
+
+      return {
+        generated: result.sections.map((s) => s.sectionType),
+        isDemo: result.isDemo,
+        notice: result.notice,
+      };
+    } catch (generationError) {
+      if (existing.length === 0) {
+        await supabase
+          .from("campaigns")
+          .update({ status: "error" })
+          .eq("id", data.id)
+          .eq("user_id", userId);
+      }
       throw new Error(aiErrorMessage(generationError));
     }
   });

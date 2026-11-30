@@ -12,10 +12,12 @@ import type {
 import {
   adVariationToMarkdown,
   copyToClipboard,
+  downloadTextFile,
+  slugify,
   socialPostToMarkdown,
   videoSceneToMarkdown,
 } from "@/lib/export";
-import { Copy, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Download, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 async function copyAsset(label: string, text: string) {
@@ -24,12 +26,22 @@ async function copyAsset(label: string, text: string) {
   else toast.error("Copy failed — your browser blocked clipboard access");
 }
 
+function downloadAsset(filename: string, label: string, text: string) {
+  downloadTextFile(filename, text);
+  toast.success(`${label} downloaded`);
+}
+
 /**
  * Editable views for every generated section. Each editor is fully controlled so
  * the workspace owns dirty-state, save and reset behaviour.
  */
 
-type EditorProps<T> = { content: T; onChange: (next: T) => void };
+type EditorProps<T> = {
+  content: T;
+  onChange: (next: T) => void;
+  isDirty?: boolean | undefined;
+  campaignSlug?: string | undefined;
+};
 type AssetEditorProps<T> = EditorProps<T> & {
   onRegenerateItem?: ((index: number) => void) | undefined;
   regeneratingIndex?: number | null | undefined;
@@ -38,19 +50,43 @@ type AssetEditorProps<T> = EditorProps<T> & {
 
 function Block({
   title,
+  channel,
+  format,
+  isDirty,
   action,
   children,
 }: {
   title: string;
+  channel?: string | undefined;
+  format?: string | undefined;
+  isDirty?: boolean | undefined;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className="rounded-xl border border-border bg-card p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          {title}
-        </h3>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+            {isDirty !== undefined && (
+              <span
+                className={
+                  isDirty
+                    ? "rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary"
+                    : "rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                }
+              >
+                {isDirty ? "Unsaved edits" : "Saved"}
+              </span>
+            )}
+          </div>
+          {(channel || format) && (
+            <p className="text-xs text-muted-foreground">
+              {[channel, format].filter(Boolean).join(" · ")}
+            </p>
+          )}
+        </div>
         {action}
       </div>
       <div className="space-y-4">{children}</div>
@@ -58,11 +94,11 @@ function Block({
   );
 }
 
-function StrategyEditor({ content, onChange }: EditorProps<StrategyContent>) {
+function StrategyEditor({ content, onChange, isDirty }: EditorProps<StrategyContent>) {
   const set = (key: keyof StrategyContent) => (value: string) =>
     onChange({ ...content, [key]: value });
   return (
-    <div className="space-y-4">
+    <Block title="Campaign strategy" channel="Strategy" format="Campaign brief" isDirty={isDirty}>
       <TextAreaField
         label="Campaign concept"
         id="concept"
@@ -103,13 +139,15 @@ function StrategyEditor({ content, onChange }: EditorProps<StrategyContent>) {
         onChange={set("angle")}
         rows={3}
       />
-    </div>
+    </Block>
   );
 }
 
 function AdsEditor({
   content,
   onChange,
+  isDirty,
+  campaignSlug = "campaign",
   onRegenerateItem,
   regeneratingIndex,
   busy,
@@ -124,6 +162,9 @@ function AdsEditor({
         <Block
           key={index}
           title={`Variation ${index + 1}`}
+          channel="Ads"
+          format="Paid ad variation"
+          isDirty={isDirty}
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -138,6 +179,20 @@ function AdsEditor({
                 }
               >
                 <Copy className="size-3.5" /> Copy
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  downloadAsset(
+                    `${campaignSlug}-ad-variation-${index + 1}.md`,
+                    `Ad variation ${index + 1}`,
+                    adVariationToMarkdown(variation, index),
+                  )
+                }
+              >
+                <Download className="size-3.5" /> Download
               </Button>
               {onRegenerateItem && (
                 <Button
@@ -218,6 +273,8 @@ function AdsEditor({
 function SocialEditor({
   content,
   onChange,
+  isDirty,
+  campaignSlug = "campaign",
   onRegenerateItem,
   regeneratingIndex,
   busy,
@@ -231,6 +288,9 @@ function SocialEditor({
         <Block
           key={index}
           title={post.platform || `Post ${index + 1}`}
+          channel="Social"
+          format={post.notes ? `Social post · ${post.notes}` : "Social post"}
+          isDirty={isDirty}
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -245,6 +305,20 @@ function SocialEditor({
                 }
               >
                 <Copy className="size-3.5" /> Copy
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  downloadAsset(
+                    `${campaignSlug}-social-${slugify(post.platform || `post-${index + 1}`)}.md`,
+                    post.platform ? `${post.platform} post` : `Post ${index + 1}`,
+                    socialPostToMarkdown(post),
+                  )
+                }
+              >
+                <Download className="size-3.5" /> Download
               </Button>
               {onRegenerateItem && (
                 <Button
@@ -327,11 +401,11 @@ function SocialEditor({
   );
 }
 
-function EmailEditor({ content, onChange }: EditorProps<EmailContent>) {
+function EmailEditor({ content, onChange, isDirty }: EditorProps<EmailContent>) {
   const set = (key: keyof EmailContent) => (value: string) =>
     onChange({ ...content, [key]: value });
   return (
-    <div className="space-y-4">
+    <Block title="Campaign email" channel="Email" format="Marketing email" isDirty={isDirty}>
       <TextField
         label="Subject line"
         id="subject"
@@ -352,11 +426,16 @@ function EmailEditor({ content, onChange }: EditorProps<EmailContent>) {
         onChange={set("body")}
       />
       <TextField label="Call to action" id="email-cta" value={content.cta} onChange={set("cta")} />
-    </div>
+    </Block>
   );
 }
 
-function VideoEditor({ content, onChange }: EditorProps<VideoContent>) {
+function VideoEditor({
+  content,
+  onChange,
+  isDirty,
+  campaignSlug = "campaign",
+}: EditorProps<VideoContent>) {
   const set = (key: keyof VideoContent) => (value: string) =>
     onChange({ ...content, [key]: value });
   const updateScene = (index: number, key: keyof VideoContent["scenes"][number], value: string) =>
@@ -367,36 +446,63 @@ function VideoEditor({ content, onChange }: EditorProps<VideoContent>) {
 
   return (
     <div className="space-y-4">
-      <TextField
-        label="Duration"
-        id="duration"
-        value={content.duration}
-        onChange={set("duration")}
-      />
-      <TextAreaField label="Hook" id="hook" rows={3} value={content.hook} onChange={set("hook")} />
-      <TextAreaField
-        label="Visual description"
-        id="visualDescription"
-        rows={3}
-        value={content.visualDescription}
-        onChange={set("visualDescription")}
-      />
+      <Block title="Video overview" channel="Video" format="Video ad concept" isDirty={isDirty}>
+        <TextField
+          label="Duration"
+          id="duration"
+          value={content.duration}
+          onChange={set("duration")}
+        />
+        <TextAreaField
+          label="Hook"
+          id="hook"
+          rows={3}
+          value={content.hook}
+          onChange={set("hook")}
+        />
+        <TextAreaField
+          label="Visual description"
+          id="visualDescription"
+          rows={3}
+          value={content.visualDescription}
+          onChange={set("visualDescription")}
+        />
+      </Block>
 
       {content.scenes.map((scene, index) => (
         <Block
           key={index}
           title={`Scene ${index + 1}`}
+          channel="Video"
+          format={scene.timecode ? `Storyboard scene · ${scene.timecode}` : "Storyboard scene"}
+          isDirty={isDirty}
           action={
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                void copyAsset(`Scene ${index + 1}`, videoSceneToMarkdown(scene, index))
-              }
-            >
-              <Copy className="size-3.5" /> Copy
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  void copyAsset(`Scene ${index + 1}`, videoSceneToMarkdown(scene, index))
+                }
+              >
+                <Copy className="size-3.5" /> Copy
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  downloadAsset(
+                    `${campaignSlug}-video-scene-${index + 1}.md`,
+                    `Scene ${index + 1}`,
+                    videoSceneToMarkdown(scene, index),
+                  )
+                }
+              >
+                <Download className="size-3.5" /> Download
+              </Button>
+            </div>
           }
         >
           <TextField
@@ -478,33 +584,45 @@ function VideoEditor({ content, onChange }: EditorProps<VideoContent>) {
   );
 }
 
-function LandingEditor({ content, onChange }: EditorProps<LandingContent>) {
+function LandingEditor({ content, onChange, isDirty }: EditorProps<LandingContent>) {
   const set = (key: keyof LandingContent) => (value: string) =>
     onChange({ ...content, [key]: value });
 
   return (
     <div className="space-y-4">
-      <TextField
-        label="Hero headline"
-        id="heroHeadline"
-        value={content.heroHeadline}
-        onChange={set("heroHeadline")}
-      />
-      <TextAreaField
-        label="Hero subheading"
-        id="heroSubheading"
-        rows={3}
-        value={content.heroSubheading}
-        onChange={set("heroSubheading")}
-      />
-      <TextField label="Hero CTA" id="heroCta" value={content.heroCta} onChange={set("heroCta")} />
-      <TextAreaField
-        label="Problem"
-        id="problem"
-        rows={4}
-        value={content.problem}
-        onChange={set("problem")}
-      />
+      <Block
+        title="Hero & problem"
+        channel="Landing Page"
+        format="Landing page copy"
+        isDirty={isDirty}
+      >
+        <TextField
+          label="Hero headline"
+          id="heroHeadline"
+          value={content.heroHeadline}
+          onChange={set("heroHeadline")}
+        />
+        <TextAreaField
+          label="Hero subheading"
+          id="heroSubheading"
+          rows={3}
+          value={content.heroSubheading}
+          onChange={set("heroSubheading")}
+        />
+        <TextField
+          label="Hero CTA"
+          id="heroCta"
+          value={content.heroCta}
+          onChange={set("heroCta")}
+        />
+        <TextAreaField
+          label="Problem"
+          id="problem"
+          rows={4}
+          value={content.problem}
+          onChange={set("problem")}
+        />
+      </Block>
 
       <Block title="Benefits">
         {content.benefits.map((benefit, index) => (
@@ -679,6 +797,8 @@ export function SectionEditor({
   section,
   content,
   onChange,
+  isDirty,
+  campaignSlug,
   onRegenerateItem,
   regeneratingIndex,
   busy,
@@ -686,18 +806,28 @@ export function SectionEditor({
   section: SectionType;
   content: unknown;
   onChange: (next: unknown) => void;
+  isDirty?: boolean | undefined;
+  campaignSlug?: string | undefined;
   onRegenerateItem?: ((index: number) => void) | undefined;
   regeneratingIndex?: number | null | undefined;
   busy?: boolean | undefined;
 }) {
   switch (section) {
     case "strategy":
-      return <StrategyEditor content={content as StrategyContent} onChange={onChange} />;
+      return (
+        <StrategyEditor
+          content={content as StrategyContent}
+          onChange={onChange}
+          isDirty={isDirty}
+        />
+      );
     case "ads":
       return (
         <AdsEditor
           content={content as AdsContent}
           onChange={onChange}
+          isDirty={isDirty}
+          campaignSlug={campaignSlug}
           onRegenerateItem={onRegenerateItem}
           regeneratingIndex={regeneratingIndex}
           busy={busy}
@@ -708,17 +838,30 @@ export function SectionEditor({
         <SocialEditor
           content={content as SocialContent}
           onChange={onChange}
+          isDirty={isDirty}
+          campaignSlug={campaignSlug}
           onRegenerateItem={onRegenerateItem}
           regeneratingIndex={regeneratingIndex}
           busy={busy}
         />
       );
     case "email":
-      return <EmailEditor content={content as EmailContent} onChange={onChange} />;
+      return (
+        <EmailEditor content={content as EmailContent} onChange={onChange} isDirty={isDirty} />
+      );
     case "video":
-      return <VideoEditor content={content as VideoContent} onChange={onChange} />;
+      return (
+        <VideoEditor
+          content={content as VideoContent}
+          onChange={onChange}
+          isDirty={isDirty}
+          campaignSlug={campaignSlug}
+        />
+      );
     case "landing":
-      return <LandingEditor content={content as LandingContent} onChange={onChange} />;
+      return (
+        <LandingEditor content={content as LandingContent} onChange={onChange} isDirty={isDirty} />
+      );
     default:
       return null;
   }
