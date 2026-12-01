@@ -21,6 +21,7 @@ export type GeneratedSection = {
 
 export type GenerationResult = {
   sections: GeneratedSection[];
+  failed: Array<{ sectionType: SectionType; message: string }>;
   isDemo: boolean;
   /** User-facing note describing how the content was produced. */
   notice: string;
@@ -61,6 +62,7 @@ export async function generateCampaign(
     return {
       isDemo: true,
       notice: DEMO_NOTICE,
+      failed: [],
       sections: SECTION_TYPES.map((sectionType) => ({
         sectionType,
         content: demoSection(sectionType, brief),
@@ -72,17 +74,28 @@ export async function generateCampaign(
   // Strategy first so the remaining sections stay consistent with it.
   const strategy = await generateOne(provider, "strategy", brief, undefined, extraContext);
   const rest = SECTION_TYPES.filter((s) => s !== "strategy");
-  const results = await Promise.all(
+  const settled = await Promise.allSettled(
     rest.map(async (sectionType) => ({
       sectionType,
       content: await generateOne(provider, sectionType, brief, strategy, extraContext),
       isDemo: false,
     })),
   );
+  const results: GeneratedSection[] = [];
+  const failed: Array<{ sectionType: SectionType; message: string }> = [];
+  settled.forEach((outcome, index) => {
+    const sectionType = rest[index]!;
+    if (outcome.status === "fulfilled") {
+      results.push(outcome.value);
+    } else {
+      failed.push({ sectionType, message: aiErrorMessage(outcome.reason) });
+    }
+  });
 
   return {
     isDemo: false,
     notice: `Generated with live AI (${provider.model}).`,
+    failed,
     sections: [
       { sectionType: "strategy" as SectionType, content: strategy, isDemo: false },
       ...results,
@@ -101,6 +114,7 @@ export async function generateMissingSections(
     return {
       isDemo: false,
       notice: "All campaign channels are already generated.",
+      failed: [],
       sections: [],
     };
   }
@@ -110,6 +124,7 @@ export async function generateMissingSections(
     return {
       isDemo: true,
       notice: DEMO_NOTICE,
+      failed: [],
       sections: missingTypes.map((sectionType) => ({
         sectionType,
         content: demoSection(sectionType, brief),
@@ -119,6 +134,7 @@ export async function generateMissingSections(
   }
 
   const generated: GeneratedSection[] = [];
+  const failed: Array<{ sectionType: SectionType; message: string }> = [];
   let strategyContext = existingStrategy;
 
   if (missingTypes.includes("strategy")) {
@@ -129,19 +145,27 @@ export async function generateMissingSections(
 
   const remaining = missingTypes.filter((s) => s !== "strategy");
   if (remaining.length > 0) {
-    const restResults = await Promise.all(
+    const settled = await Promise.allSettled(
       remaining.map(async (sectionType) => ({
         sectionType,
         content: await generateOne(provider, sectionType, brief, strategyContext, extraContext),
         isDemo: false,
       })),
     );
-    generated.push(...restResults);
+    settled.forEach((outcome, index) => {
+      const sectionType = remaining[index]!;
+      if (outcome.status === "fulfilled") {
+        generated.push(outcome.value);
+      } else {
+        failed.push({ sectionType, message: aiErrorMessage(outcome.reason) });
+      }
+    });
   }
 
   return {
     isDemo: false,
     notice: `Generated ${generated.length} missing channel${generated.length === 1 ? "" : "s"} with live AI (${provider.model}).`,
+    failed,
     sections: generated,
   };
 }

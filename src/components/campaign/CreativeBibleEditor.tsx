@@ -6,7 +6,7 @@ import { creativeBibleSchema, type CreativeBible } from "@/lib/intelligence-sche
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, Loader2, RotateCcw, Save } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 /**
@@ -16,9 +16,11 @@ import { toast } from "sonner";
 export function CreativeBibleEditor({
   campaignId,
   creativeBible,
+  onDirtyChange,
 }: {
   campaignId: string;
   creativeBible: unknown;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const save = useServerFn(saveCreativeBible);
@@ -33,6 +35,10 @@ export function CreativeBibleEditor({
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(initial);
   const set = <K extends keyof CreativeBible>(key: K, value: CreativeBible[K]) =>
     setDraft((prev) => ({ ...(prev ?? initial), [key]: value }));
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const mutation = useMutation({
     mutationFn: () => save({ data: { id: campaignId, creativeBible: form } }),

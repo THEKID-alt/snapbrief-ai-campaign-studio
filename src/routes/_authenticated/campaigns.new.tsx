@@ -1,6 +1,16 @@
 import { AppShell } from "@/components/app/AppShell";
 import { OptionGrid, TextAreaField, TextField } from "@/components/campaign/fields";
 import { ImageUploader, type UploadedImage } from "@/components/campaign/ImageUploader";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -21,10 +31,18 @@ import { getProviderStatus } from "@/lib/director.functions";
 import { getProfile } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Save, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  RefreshCw,
+  Save,
+  Sparkles,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/campaigns/new")({
@@ -61,6 +79,21 @@ function NewCampaign() {
   const [savingDraft, setSavingDraft] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [attachedPaths, setAttachedPaths] = useState<string[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const allowLeaveRef = useRef(false);
+
+  const hasUnsavedInput =
+    brief.name.trim().length > 0 ||
+    brief.product.name.trim().length > 0 ||
+    brief.product.description.trim().length > 0 ||
+    brief.product.benefits.trim().length > 0 ||
+    images.length > 0;
+
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: () => !allowLeaveRef.current && hasUnsavedInput,
+    enableBeforeUnload: () => !allowLeaveRef.current && hasUnsavedInput,
+    withResolver: true,
+  });
 
   const fetchProfile = useServerFn(getProfile);
   const fetchProviders = useServerFn(getProviderStatus);
@@ -148,6 +181,7 @@ function NewCampaign() {
 
   const handleSaveDraft = async () => {
     setSavingDraft(true);
+    setSubmitError(null);
     try {
       const id = await persistDraftCampaign();
       if (!id) return;
@@ -155,8 +189,10 @@ function NewCampaign() {
       toast.success("Campaign draft saved", {
         description: "You can generate or finish it anytime from your workspace.",
       });
+      allowLeaveRef.current = true;
       await navigate({ to: "/campaigns/$id", params: { id } });
     } catch (error) {
+      setSubmitError((error as Error).message);
       toast.error("Could not save draft", { description: (error as Error).message });
     } finally {
       setSavingDraft(false);
@@ -165,6 +201,7 @@ function NewCampaign() {
 
   const handleGenerate = async () => {
     setBusy(true);
+    setSubmitError(null);
     try {
       const id = await persistDraftCampaign();
       if (!id) return;
@@ -176,10 +213,13 @@ function NewCampaign() {
       toast.success("Campaign generated", {
         description: result.isDemo ? "Demo content — connect AI to generate live copy." : undefined,
       });
+      allowLeaveRef.current = true;
       await navigate({ to: "/campaigns/$id", params: { id } });
     } catch (error) {
+      const message = (error as Error).message;
+      setSubmitError(message);
       toast.error("Campaign could not finish", {
-        description: `${(error as Error).message} Any saved draft is available from your dashboard; retrying here will not create another campaign.`,
+        description: `${message} Any saved draft is available from your dashboard; retrying here will not create another campaign.`,
       });
     } finally {
       setBusy(false);
@@ -449,6 +489,44 @@ function NewCampaign() {
                   </p>
                 </div>
               )}
+              {submitError && !busy && !savingDraft && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">Campaign generation failed</p>
+                      <p className="text-muted-foreground">{submitError}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Your brief is still intact and retrying will reuse the same campaign. Check{" "}
+                        <Link to="/providers" className="underline">
+                          AI providers
+                        </Link>{" "}
+                        if this continues.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={handleGenerate}>
+                      <RefreshCw className="size-4" /> Try again
+                    </Button>
+                    {createdId && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          allowLeaveRef.current = true;
+                          void navigate({ to: "/campaigns/$id", params: { id: createdId } });
+                        }}
+                      >
+                        Open saved draft
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -504,6 +582,40 @@ function NewCampaign() {
           )}
         </div>
       </div>
+
+      <AlertDialog
+        open={navigationBlocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && navigationBlocker.status === "blocked") navigationBlocker.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave campaign setup?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your brief details have not been saved yet and will be lost if you leave now.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                if (navigationBlocker.status === "blocked") navigationBlocker.reset();
+              }}
+            >
+              Stay & keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                allowLeaveRef.current = true;
+                if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+              }}
+            >
+              Discard & leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

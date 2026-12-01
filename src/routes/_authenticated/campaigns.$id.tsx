@@ -108,11 +108,18 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
 
   const [active, setActive] = useState<SectionType>("strategy");
   const [drafts, setDrafts] = useState<Partial<Record<SectionType, unknown>>>({});
+  const [creativeBibleDirty, setCreativeBibleDirty] = useState(false);
   const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<{
     action: string;
     message: string;
     retry: () => void;
+  } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    onConfirm: () => void;
   } | null>(null);
 
   const detail = campaignQuery.data;
@@ -124,11 +131,12 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   const activeContent = drafts[active] ?? activeSection?.content;
   const isDirty = drafts[active] !== undefined;
   const dirtySections = SECTION_TYPES.filter((type) => drafts[type] !== undefined);
+  const hasAnyUnsaved = dirtySections.length > 0 || creativeBibleDirty;
   const missingSections = getMissingSections(sections.map((s) => s.section_type));
 
   const navigationBlocker = useBlocker({
-    shouldBlockFn: () => dirtySections.length > 0,
-    enableBeforeUnload: () => dirtySections.length > 0,
+    shouldBlockFn: () => hasAnyUnsaved,
+    enableBeforeUnload: () => hasAnyUnsaved,
     withResolver: true,
   });
 
@@ -299,15 +307,17 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
     regenerateAssetMutation.isPending;
 
   const handleGenerateAll = () => {
-    if (
-      dirtySections.length > 0 &&
-      !window.confirm(
-        `Regenerate all channels and discard unsaved edits in ${dirtySections
+    if (dirtySections.length > 0) {
+      setPendingConfirm({
+        title: "Discard unsaved edits and regenerate all?",
+        description: `Regenerating all channels will replace your unsaved edits in ${dirtySections
           .map((s) => SECTION_LABELS[s])
-          .join(", ")}?`,
-      )
-    )
+          .join(", ")}.`,
+        confirmLabel: "Discard & regenerate all",
+        onConfirm: () => generateAllMutation.mutate(),
+      });
       return;
+    }
     generateAllMutation.mutate();
   };
 
@@ -387,13 +397,20 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
               {campaign.product?.name} · {campaign.objective?.primary} · {campaign.style?.preset}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {dirtySections.length > 0
-                ? `Unsaved changes in ${dirtySections.length} channel${dirtySections.length === 1 ? "" : "s"}`
+              {hasAnyUnsaved
+                ? [
+                    dirtySections.length > 0
+                      ? `Unsaved edits in ${dirtySections.length} channel${dirtySections.length === 1 ? "" : "s"}`
+                      : "",
+                    creativeBibleDirty ? "Unsaved Creative Bible edits" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
                 : `Saved · updated ${new Date(campaign.updated_at).toLocaleString()}`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {dirtySections.length > 1 && (
+            {dirtySections.length > 0 && (
               <Button
                 variant="secondary"
                 onClick={() => saveAllMutation.mutate()}
@@ -404,7 +421,9 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                 ) : (
                   <Save className="size-4" />
                 )}
-                Save all edits ({dirtySections.length})
+                {dirtySections.length === 1
+                  ? "Save edits (1)"
+                  : `Save all edits (${dirtySections.length})`}
               </Button>
             )}
             <Button asChild variant="outline">
@@ -638,11 +657,15 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  if (
-                    isDirty &&
-                    !window.confirm(`Discard unsaved edits in ${SECTION_LABELS[active]}?`)
-                  )
+                  if (isDirty) {
+                    setPendingConfirm({
+                      title: `Discard unsaved ${SECTION_LABELS[active]} edits?`,
+                      description: "This restores the last saved version of this channel.",
+                      confirmLabel: "Discard edits",
+                      onConfirm: () => setDrafts((prev) => ({ ...prev, [active]: undefined })),
+                    });
                     return;
+                  }
                   setDrafts((prev) => ({ ...prev, [active]: undefined }));
                 }}
                 disabled={!isDirty}
@@ -653,11 +676,16 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  if (
-                    isDirty &&
-                    !window.confirm("Regenerate this section and discard unsaved edits?")
-                  )
+                  if (isDirty) {
+                    setPendingConfirm({
+                      title: `Regenerate ${SECTION_LABELS[active]}?`,
+                      description:
+                        "Regenerating this channel will discard your unsaved edits. The last saved version will be kept in Version history.",
+                      confirmLabel: "Discard & regenerate",
+                      onConfirm: () => regenerateMutation.mutate(active),
+                    });
                     return;
+                  }
                   regenerateMutation.mutate(active);
                 }}
                 disabled={anyBusy}
@@ -706,6 +734,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                 <SectionEditor
                   section={active}
                   content={activeContent}
+                  savedContent={activeSection?.content}
                   onChange={(next) => setDrafts((prev) => ({ ...prev, [active]: next }))}
                   isDirty={isDirty}
                   campaignSlug={slugify(campaign.name)}
@@ -720,13 +749,17 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                             toast.error("Save this new item before regenerating it.");
                             return;
                           }
-                          if (
-                            isDirty &&
-                            !window.confirm(
-                              "Regenerating this asset will discard unsaved edits in this channel. Continue?",
-                            )
-                          )
+                          if (isDirty) {
+                            setPendingConfirm({
+                              title: "Regenerate this asset?",
+                              description:
+                                "Regenerating this asset will discard your unsaved edits in this channel. The last saved version will be kept in Version history.",
+                              confirmLabel: "Discard & regenerate",
+                              onConfirm: () =>
+                                regenerateAssetMutation.mutate({ sectionType: active, index }),
+                            });
                             return;
+                          }
                           regenerateAssetMutation.mutate({ sectionType: active, index });
                         }
                       : undefined
@@ -802,6 +835,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
             creativeBible={
               (campaign as unknown as { creative_bible?: unknown }).creative_bible ?? null
             }
+            onDirtyChange={setCreativeBibleDirty}
           />
         </div>
       </div>
@@ -816,8 +850,12 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>You have unsaved edits</AlertDialogTitle>
             <AlertDialogDescription>
-              Unsaved changes in {dirtySections.map((type) => SECTION_LABELS[type]).join(", ")} will
-              be lost if you leave without saving.
+              Unsaved changes in{" "}
+              {[
+                ...dirtySections.map((type) => SECTION_LABELS[type]),
+                ...(creativeBibleDirty ? ["Creative Bible"] : []),
+              ].join(", ")}{" "}
+              will be lost if you leave without saving.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-wrap gap-2">
@@ -828,33 +866,63 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
             >
               Stay & keep editing
             </AlertDialogCancel>
-            <Button
-              variant="secondary"
-              disabled={saveAllMutation.isPending}
-              onClick={async () => {
-                try {
-                  await saveAllMutation.mutateAsync();
-                  if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
-                } catch {
-                  // Error toast is already displayed by saveAllMutation.
-                }
-              }}
-            >
-              {saveAllMutation.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Save className="size-4" />
-              )}
-              Save all & leave
-            </Button>
+            {dirtySections.length > 0 && !creativeBibleDirty && (
+              <Button
+                variant="secondary"
+                disabled={saveAllMutation.isPending}
+                onClick={async () => {
+                  try {
+                    await saveAllMutation.mutateAsync();
+                    if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+                  } catch {
+                    // Error toast is already displayed by saveAllMutation.
+                  }
+                }}
+              >
+                {saveAllMutation.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Save className="size-4" />
+                )}
+                Save all & leave
+              </Button>
+            )}
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 setDrafts({});
+                setCreativeBibleDirty(false);
                 if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
               }}
             >
               Discard & leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingConfirm(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingConfirm?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{pendingConfirm?.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const action = pendingConfirm?.onConfirm;
+                setPendingConfirm(null);
+                action?.();
+              }}
+            >
+              {pendingConfirm?.confirmLabel}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

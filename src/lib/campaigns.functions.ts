@@ -13,7 +13,11 @@ import {
   type AdVariation,
   type SocialPost,
 } from "./campaign-schema";
-import { getMissingSections, summarizeCampaignAssets } from "./channels/registry";
+import {
+  formatPartialGenerationError,
+  getMissingSections,
+  summarizeCampaignAssets,
+} from "./channels/registry";
 
 /**
  * All campaign reads/writes go through these authenticated server functions.
@@ -398,17 +402,34 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
         await generationContextFor(supabase, campaign, userId),
       );
 
-      const { error: upsertError } = await supabase.from("campaign_sections").upsert(
-        result.sections.map((s) => ({
-          campaign_id: data.id,
-          user_id: userId,
-          section_type: s.sectionType,
-          content: s.content as Json,
-          is_demo: s.isDemo,
-        })),
-        { onConflict: "campaign_id,section_type" },
-      );
-      if (upsertError) throw new Error(upsertError.message);
+      if (result.sections.length > 0) {
+        const { error: upsertError } = await supabase.from("campaign_sections").upsert(
+          result.sections.map((s) => ({
+            campaign_id: data.id,
+            user_id: userId,
+            section_type: s.sectionType,
+            content: s.content as Json,
+            is_demo: s.isDemo,
+          })),
+          { onConflict: "campaign_id,section_type" },
+        );
+        if (upsertError) throw new Error(upsertError.message);
+      }
+
+      if (result.failed.length > 0) {
+        await supabase
+          .from("campaigns")
+          .update({
+            status: "error",
+            generated_at: campaign.generated_at ?? new Date().toISOString(),
+          })
+          .eq("id", data.id)
+          .eq("user_id", userId);
+        await syncCampaignTimestampAndDemo(supabase, data.id, userId);
+        throw new Error(
+          formatPartialGenerationError(result.sections.length, SECTION_TYPES.length, result.failed),
+        );
+      }
 
       const { error: readyError } = await supabase
         .from("campaigns")
@@ -511,9 +532,24 @@ export const generateMissingCampaignSections = createServerFn({ method: "POST" }
             content: s.content as Json,
             is_demo: s.isDemo,
           })),
-          { onConflict: "campaign_id,section_type" },
+          { onConflict: "campaign_id,section_type", ignoreDuplicates: true },
         );
         if (insertError) throw new Error(insertError.message);
+      }
+
+      if (result.failed.length > 0) {
+        await supabase
+          .from("campaigns")
+          .update({
+            status: "error",
+            generated_at: campaign.generated_at ?? new Date().toISOString(),
+          })
+          .eq("id", data.id)
+          .eq("user_id", userId);
+        await syncCampaignTimestampAndDemo(supabase, data.id, userId);
+        throw new Error(
+          formatPartialGenerationError(result.sections.length, missingTypes.length, result.failed),
+        );
       }
 
       const { error: readyError } = await supabase

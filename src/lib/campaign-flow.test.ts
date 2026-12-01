@@ -7,7 +7,10 @@ import {
   CHANNEL_DISTRIBUTION_ADAPTERS,
   WHATSAPP_BUSINESS_ADAPTER,
   countSectionAssets,
+  formatPartialGenerationError,
+  getAssetSaveState,
   getMissingSections,
+  matchesCampaignStatusFilter,
   summarizeCampaignAssets,
 } from "./channels/registry";
 import { generateMissingSections } from "./ai/generator.server";
@@ -200,4 +203,42 @@ test("generateMissingSections returns immediately without calling a provider whe
   const result = await generateMissingSections([], brief);
   assert.deepEqual(result.sections, []);
   assert.equal(result.isDemo, false);
+});
+
+test("detects per-asset save state for saved, edited, and newly added items", () => {
+  const saved = [
+    { headline: "A", primaryText: "Body A", description: "Desc A", cta: "Shop" },
+    { headline: "B", primaryText: "Body B", description: "Desc B", cta: "Learn" },
+  ];
+  assert.equal(getAssetSaveState(saved[0], saved, 0), "saved");
+  assert.equal(getAssetSaveState({ ...saved[0], headline: "Edited" }, saved, 0), "dirty");
+  assert.equal(getAssetSaveState(saved[1], saved, 1), "saved");
+  assert.equal(
+    getAssetSaveState({ headline: "New", primaryText: "", description: "", cta: "" }, saved, 2),
+    "new",
+  );
+});
+
+test("groups interrupted generating campaigns under the dashboard Needs attention filter", () => {
+  assert.equal(matchesCampaignStatusFilter("generating", "error"), true);
+  assert.equal(matchesCampaignStatusFilter("error", "error"), true);
+  assert.equal(matchesCampaignStatusFilter("ready", "error"), false);
+  assert.equal(matchesCampaignStatusFilter("draft", "draft"), true);
+  assert.equal(matchesCampaignStatusFilter("generating", "all"), true);
+});
+
+test("formats actionable partial-generation error messages naming failed channels", () => {
+  const partial = formatPartialGenerationError(5, 6, [
+    { sectionType: "video", message: "Provider rate limit" },
+  ]);
+  assert.ok(partial.includes("Saved 5 of 6 channels"));
+  assert.ok(partial.includes("Video"));
+  assert.ok(partial.includes("Generate missing assets"));
+
+  const noneSaved = formatPartialGenerationError(0, 2, [
+    { sectionType: "email", message: "Timeout" },
+    { sectionType: "landing", message: "Timeout" },
+  ]);
+  assert.ok(noneSaved.includes("Email, Landing Page"));
+  assert.ok(noneSaved.includes("Timeout"));
 });

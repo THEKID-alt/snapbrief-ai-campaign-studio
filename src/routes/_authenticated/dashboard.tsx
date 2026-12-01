@@ -16,6 +16,7 @@ import {
   listCampaigns,
   renameCampaign,
 } from "@/lib/campaigns.functions";
+import { matchesCampaignStatusFilter } from "@/lib/channels/registry";
 import { getProfile } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,6 +50,12 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 const STATUS_FILTERS = ["all", "draft", "ready", "error"] as const;
+const STATUS_FILTER_LABELS: Record<(typeof STATUS_FILTERS)[number], string> = {
+  all: "All",
+  draft: "Draft",
+  ready: "Ready",
+  error: "Needs attention",
+};
 
 const statusStyles: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -125,7 +132,7 @@ function Dashboard() {
   const filtered = useMemo(
     () =>
       campaigns.filter((campaign) => {
-        const matchesStatus = status === "all" || campaign.status === status;
+        const matchesStatus = matchesCampaignStatusFilter(campaign.status, status);
         const query = search.trim().toLowerCase();
         const product = campaign.product as { name?: string; brandName?: string } | null;
         const matchesSearch =
@@ -182,13 +189,13 @@ function Dashboard() {
                 type="button"
                 onClick={() => setStatus(option)}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium capitalize transition-colors",
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                   status === option
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {option}
+                {STATUS_FILTER_LABELS[option]}
               </button>
             ))}
           </div>
@@ -250,14 +257,23 @@ function Dashboard() {
                 return (
                   <div key={campaign.id} className="card-surface hover-lift flex flex-col p-5">
                     <div className="flex items-start justify-between gap-2">
-                      <span
-                        className={cn(
-                          "rounded-full px-2.5 py-1 text-xs font-semibold",
-                          statusStyles[campaign.status] ?? "bg-muted text-muted-foreground",
-                        )}
-                      >
-                        {statusLabels[campaign.status] ?? campaign.status}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-1 text-xs font-semibold",
+                            statusStyles[campaign.status] ?? "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {statusLabels[campaign.status] ?? campaign.status}
+                        </span>
+                        {campaign.status === "ready" &&
+                          campaign.section_count > 0 &&
+                          campaign.section_count < campaign.total_sections && (
+                            <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[11px] font-medium text-accent-foreground">
+                              Partial
+                            </span>
+                          )}
+                      </div>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
