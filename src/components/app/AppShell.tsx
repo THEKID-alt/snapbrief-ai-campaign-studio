@@ -12,7 +12,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, LogOut, Palette, Plug, Plus, Settings, User2 } from "lucide-react";
+import {
+  Building2,
+  LayoutDashboard,
+  LogOut,
+  Palette,
+  Plug,
+  Plus,
+  Settings,
+  User2,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -56,6 +65,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
               icon={<LayoutDashboard className="size-4" />}
               label="Dashboard"
             />
+            <NavLink
+              to="/business-twin"
+              icon={<Building2 className="size-4" />}
+              label="Business Twin"
+            />
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
             <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/settings" icon={<Settings className="size-4" />} label="Settings" />
@@ -88,6 +102,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                   {email ?? "Account"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/business-twin">
+                    <Building2 className="size-4" /> Business Twin
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/brand-kit">
                     <Palette className="size-4" /> Brand Kit

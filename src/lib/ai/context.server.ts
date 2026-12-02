@@ -6,6 +6,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
+import {
+  formatBusinessTwinForPrompt,
+  sanitizeBusinessTwin,
+} from "../business-twin-schema";
 import type { DirectorContext } from "./director.server";
 import type { ImagePart } from "./gemini.server";
 
@@ -46,7 +50,34 @@ export async function loadBrandKit(supabase: Client, userId: string): Promise<un
   };
 }
 
-export function toContext(campaign: CampaignRow, brandKit: unknown): DirectorContext {
+export async function loadBusinessTwinContext(
+  supabase: Client,
+  userId: string,
+): Promise<string> {
+  const { data } = await supabase
+    .from("business_twins")
+    .select(
+      "business_profile, audience_profile, positioning, competitors, market_insights, evidence_sources",
+    )
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return "";
+  const twin = sanitizeBusinessTwin({
+    businessProfile: data.business_profile,
+    audienceProfile: data.audience_profile,
+    positioning: data.positioning,
+    competitors: data.competitors,
+    marketInsights: data.market_insights,
+    evidenceSources: data.evidence_sources,
+  });
+  return formatBusinessTwinForPrompt(twin);
+}
+
+export function toContext(
+  campaign: CampaignRow,
+  brandKit: unknown,
+  businessTwinContext = "",
+): DirectorContext {
   return {
     campaignName: campaign.name,
     product: (campaign.product ?? {}) as Record<string, unknown>,
@@ -60,21 +91,23 @@ export function toContext(campaign: CampaignRow, brandKit: unknown): DirectorCon
     brief: campaign.brief,
     creativeBible: campaign.creative_bible,
     brandKit,
+    businessTwinContext,
     answers: (campaign.answers ?? {}) as Record<string, string>,
   };
 }
 
-/** Convenience: campaign + brand kit + context in one call. */
+/** Convenience: campaign + brand kit + business twin + context in one call. */
 export async function campaignContext(
   supabase: Client,
   id: string,
   userId: string,
 ): Promise<{ campaign: CampaignRow; ctx: DirectorContext }> {
-  const [campaign, brandKit] = await Promise.all([
+  const [campaign, brandKit, businessTwinContext] = await Promise.all([
     loadCampaign(supabase, id, userId),
     loadBrandKit(supabase, userId),
+    loadBusinessTwinContext(supabase, userId),
   ]);
-  return { campaign, ctx: toContext(campaign, brandKit) };
+  return { campaign, ctx: toContext(campaign, brandKit, businessTwinContext) };
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -116,7 +149,11 @@ export async function loadProductImages(
  * Compact brand + creative-bible + brief context appended to every section
  * generation so the copy pipeline honours the same truth as the director.
  */
-export function generationContext(campaign: CampaignRow, brandKit: unknown): string {
+export function generationContext(
+  campaign: CampaignRow,
+  brandKit: unknown,
+  businessTwinContext = "",
+): string {
   const parts: string[] = [];
   const push = (label: string, value: unknown) => {
     if (value === null || value === undefined) return;
@@ -125,6 +162,7 @@ export function generationContext(campaign: CampaignRow, brandKit: unknown): str
     parts.push(`${label}: ${text}`);
   };
   push("Brand kit", brandKit);
+  if (businessTwinContext.trim()) parts.push(businessTwinContext.trim());
   push("Creative bible (must be obeyed)", campaign.creative_bible);
   push("Approved campaign brief", campaign.brief);
   push("Selected marketing angle", campaign.selected_angle);
@@ -141,5 +179,9 @@ export async function generationContextFor(
   campaign: CampaignRow,
   userId: string,
 ): Promise<string> {
-  return generationContext(campaign, await loadBrandKit(supabase, userId));
+  const [brandKit, businessTwinContext] = await Promise.all([
+    loadBrandKit(supabase, userId),
+    loadBusinessTwinContext(supabase, userId),
+  ]);
+  return generationContext(campaign, brandKit, businessTwinContext);
 }

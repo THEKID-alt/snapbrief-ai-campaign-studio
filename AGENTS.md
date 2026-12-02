@@ -14,3 +14,4 @@
 - Preserve section drafts across query refetches and clear only explicitly saved or discarded drafts; refetch timestamps are not edit ownership.
 - Share strict comparison write validation and pure history-update logic between UI and server; keep legacy reads tolerant of missing C fields to preserve historical A/B records.
 - Keep campaign channel metadata and future outbound delivery adapters (including planned WhatsApp Business) behind `src/lib/channels/registry.ts` so distribution channels plug in without refactoring campaign storage or generation.
+- Keep workspace-level Business Twin records in `public.business_twins` with explicit `verified`/`researched` vs `hypothesis`/`ai_assumption` status separation, and inject them into campaign generation via `formatBusinessTwinForPrompt` so verified facts are never conflated with assumptions.

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedBrandKitRouteImport } from './routes/_authenticated/brand-kit'
+import { Route as AuthenticatedBusinessTwinRouteImport } from './routes/_authenticated/business-twin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProvidersRouteImport } from './routes/_authenticated/providers'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -44,6 +45,12 @@ const AuthenticatedBrandKitRoute = AuthenticatedBrandKitRouteImport.update({
   path: '/brand-kit',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBusinessTwinRoute =
+  AuthenticatedBusinessTwinRouteImport.update({
+    id: '/business-twin',
+    path: '/business-twin',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/brand-kit': typeof AuthenticatedBrandKitRoute
+  '/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -124,6 +132,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/brand-kit': typeof AuthenticatedBrandKitRoute
+  '/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -142,6 +151,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/brand-kit': typeof AuthenticatedBrandKitRoute
+  '/_authenticated/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/providers': typeof AuthenticatedProvidersRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/brand-kit'
+    | '/business-twin'
     | '/dashboard'
     | '/providers'
     | '/settings'
@@ -176,6 +187,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/brand-kit'
+    | '/business-twin'
     | '/dashboard'
     | '/providers'
     | '/settings'
@@ -193,6 +205,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/brand-kit'
+    | '/_authenticated/business-twin'
     | '/_authenticated/dashboard'
     | '/_authenticated/providers'
     | '/_authenticated/settings'
@@ -240,6 +253,13 @@ declare module '@tanstack/react-router' {
       path: '/brand-kit'
       fullPath: '/brand-kit'
       preLoaderRoute: typeof AuthenticatedBrandKitRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/business-twin': {
+      id: '/_authenticated/business-twin'
+      path: '/business-twin'
+      fullPath: '/business-twin'
+      preLoaderRoute: typeof AuthenticatedBusinessTwinRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -324,6 +344,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBrandKitRoute: typeof AuthenticatedBrandKitRoute
+  AuthenticatedBusinessTwinRoute: typeof AuthenticatedBusinessTwinRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedProvidersRoute: typeof AuthenticatedProvidersRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -339,6 +360,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBrandKitRoute: AuthenticatedBrandKitRoute,
+  AuthenticatedBusinessTwinRoute: AuthenticatedBusinessTwinRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedProvidersRoute: AuthenticatedProvidersRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,

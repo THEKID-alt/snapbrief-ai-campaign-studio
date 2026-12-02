@@ -59,6 +59,7 @@ export type DirectorContext = {
   brief?: unknown;
   creativeBible?: unknown;
   brandKit?: unknown;
+  businessTwinContext?: string;
   answers?: Record<string, string>;
 };
 
@@ -81,6 +82,7 @@ export function contextBlock(ctx: DirectorContext): string {
     block("Creative style", ctx.style),
     block("Owner answers to clarifying questions", ctx.answers),
     block("Brand kit (persistent brand truth — always respect)", ctx.brandKit),
+    ctx.businessTwinContext?.trim() ? ctx.businessTwinContext.trim() : "",
     block("Product intelligence", ctx.intelligence),
     block("Customer persona", ctx.persona),
     block("Approved campaign brief", ctx.brief),

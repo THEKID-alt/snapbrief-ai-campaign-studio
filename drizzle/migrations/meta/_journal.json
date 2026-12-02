@@ -8,6 +8,13 @@
       "when": 1793113527999,
       "tag": "0000_campaign_child_parent_owner_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796221854999,
+      "tag": "0001_create_business_twins",
+      "breakpoints": true
     }
   ]
 }

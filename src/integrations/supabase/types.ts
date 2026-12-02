@@ -14,6 +14,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      business_twins: {
+        Row: {
+          audience_profile: NonNullable<Json>
+          business_profile: NonNullable<Json>
+          competitors: NonNullable<Json>
+          created_at: string
+          evidence_sources: NonNullable<Json>
+          id: string
+          market_insights: NonNullable<Json>
+          positioning: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience_profile?: NonNullable<Json>
+          business_profile?: NonNullable<Json>
+          competitors?: NonNullable<Json>
+          created_at?: string
+          evidence_sources?: NonNullable<Json>
+          id?: string
+          market_insights?: NonNullable<Json>
+          positioning?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          audience_profile?: NonNullable<Json>
+          business_profile?: NonNullable<Json>
+          competitors?: NonNullable<Json>
+          created_at?: string
+          evidence_sources?: NonNullable<Json>
+          id?: string
+          market_insights?: NonNullable<Json>
+          positioning?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_twins_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_assets: {
         Row: {
           aspect_ratio: string | null
@@ -25,7 +73,7 @@ export type Database = {
           id: string
           is_selected: boolean
           kind: string
-          metadata: Json
+          metadata: NonNullable<Json>
           mime_type: string | null
           model: string | null
           name: string
@@ -40,6 +88,7 @@ export type Database = {
           user_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           aspect_ratio?: string | null
           campaign_id: string
@@ -50,7 +99,7 @@ export type Database = {
           id?: string
           is_selected?: boolean
           kind: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type?: string | null
           model?: string | null
           name: string
@@ -75,7 +124,7 @@ export type Database = {
           id?: string
           is_selected?: boolean
           kind?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type?: string | null
           model?: string | null
           name?: string
@@ -118,6 +167,7 @@ export type Database = {
           storage_path: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id?: string | null
           content_type?: string | null
@@ -150,7 +200,7 @@ export type Database = {
       }
       campaign_messages: {
         Row: {
-          actions: Json
+          actions: NonNullable<Json>
           campaign_id: string
           content: string
           created_at: string
@@ -158,8 +208,9 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          actions?: Json
+          actions?: NonNullable<Json>
           campaign_id: string
           content: string
           created_at?: string
@@ -168,7 +219,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          actions?: Json
+          actions?: NonNullable<Json>
           campaign_id?: string
           content?: string
           created_at?: string
@@ -189,7 +240,7 @@ export type Database = {
       campaign_section_versions: {
         Row: {
           campaign_id: string
-          content: Json
+          content: NonNullable<Json>
           created_at: string
           id: string
           note: string | null
@@ -197,9 +248,10 @@ export type Database = {
           source: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           id?: string
           note?: string | null
@@ -209,7 +261,7 @@ export type Database = {
         }
         Update: {
           campaign_id?: string
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           id?: string
           note?: string | null
@@ -230,7 +282,7 @@ export type Database = {
       campaign_sections: {
         Row: {
           campaign_id: string
-          content: Json
+          content: NonNullable<Json>
           created_at: string
           id: string
           is_demo: boolean
@@ -238,9 +290,10 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           id?: string
           is_demo?: boolean
@@ -250,7 +303,7 @@ export type Database = {
         }
         Update: {
           campaign_id?: string
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           id?: string
           is_demo?: boolean
@@ -271,9 +324,9 @@ export type Database = {
       campaigns: {
         Row: {
           angles: Json | null
-          answers: Json
+          answers: NonNullable<Json>
           asset_plan: Json | null
-          audience: Json
+          audience: NonNullable<Json>
           brief: Json | null
           brief_approved_at: string | null
           clarifications: Json | null
@@ -290,12 +343,12 @@ export type Database = {
           is_demo: boolean
           mode: string
           name: string
-          objective: Json
+          objective: NonNullable<Json>
           persona: Json | null
           persona_ai: Json | null
           persona_edited_at: string | null
           platform_adaptations: Json | null
-          product: Json
+          product: NonNullable<Json>
           product_url: string | null
           production_plan: Json | null
           review: Json | null
@@ -304,16 +357,17 @@ export type Database = {
           selected_angle: string | null
           selected_variation_id: string | null
           status: string
-          style: Json
+          style: NonNullable<Json>
           updated_at: string
           user_id: string
           variations: Json | null
         }
+        ComputedFields: never
         Insert: {
           angles?: Json | null
-          answers?: Json
+          answers?: NonNullable<Json>
           asset_plan?: Json | null
-          audience?: Json
+          audience?: NonNullable<Json>
           brief?: Json | null
           brief_approved_at?: string | null
           clarifications?: Json | null
@@ -330,12 +384,12 @@ export type Database = {
           is_demo?: boolean
           mode?: string
           name: string
-          objective?: Json
+          objective?: NonNullable<Json>
           persona?: Json | null
           persona_ai?: Json | null
           persona_edited_at?: string | null
           platform_adaptations?: Json | null
-          product?: Json
+          product?: NonNullable<Json>
           product_url?: string | null
           production_plan?: Json | null
           review?: Json | null
@@ -344,16 +398,16 @@ export type Database = {
           selected_angle?: string | null
           selected_variation_id?: string | null
           status?: string
-          style?: Json
+          style?: NonNullable<Json>
           updated_at?: string
           user_id: string
           variations?: Json | null
         }
         Update: {
           angles?: Json | null
-          answers?: Json
+          answers?: NonNullable<Json>
           asset_plan?: Json | null
-          audience?: Json
+          audience?: NonNullable<Json>
           brief?: Json | null
           brief_approved_at?: string | null
           clarifications?: Json | null
@@ -370,12 +424,12 @@ export type Database = {
           is_demo?: boolean
           mode?: string
           name?: string
-          objective?: Json
+          objective?: NonNullable<Json>
           persona?: Json | null
           persona_ai?: Json | null
           persona_edited_at?: string | null
           platform_adaptations?: Json | null
-          product?: Json
+          product?: NonNullable<Json>
           product_url?: string | null
           production_plan?: Json | null
           review?: Json | null
@@ -384,7 +438,7 @@ export type Database = {
           selected_angle?: string | null
           selected_variation_id?: string | null
           status?: string
-          style?: Json
+          style?: NonNullable<Json>
           updated_at?: string
           user_id?: string
           variations?: Json | null
@@ -396,7 +450,7 @@ export type Database = {
           ai_credits_limit: number
           ai_credits_used: number
           brand_description: string | null
-          brand_kit: Json
+          brand_kit: NonNullable<Json>
           brand_name: string | null
           brand_website: string | null
           created_at: string
@@ -408,11 +462,12 @@ export type Database = {
           plan: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ai_credits_limit?: number
           ai_credits_used?: number
           brand_description?: string | null
-          brand_kit?: Json
+          brand_kit?: NonNullable<Json>
           brand_name?: string | null
           brand_website?: string | null
           created_at?: string
@@ -428,7 +483,7 @@ export type Database = {
           ai_credits_limit?: number
           ai_credits_used?: number
           brand_description?: string | null
-          brand_kit?: Json
+          brand_kit?: NonNullable<Json>
           brand_name?: string | null
           brand_website?: string | null
           created_at?: string
@@ -449,19 +504,20 @@ export type Database = {
           error: string | null
           id: string
           kind: string
-          metadata: Json
+          metadata: NonNullable<Json>
           model: string | null
           provider: string
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id?: string | null
           created_at?: string
           error?: string | null
           id?: string
           kind: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           model?: string | null
           provider: string
           status: string
@@ -473,7 +529,7 @@ export type Database = {
           error?: string | null
           id?: string
           kind?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           model?: string | null
           provider?: string
           status?: string
