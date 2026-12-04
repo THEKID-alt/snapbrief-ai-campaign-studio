@@ -156,7 +156,9 @@ export const variationCountSchema = z.number().int().min(4).max(10);
 export const VARIATION_COUNT_MIN = 4;
 export const VARIATION_COUNT_MAX = 10;
 
-const REQUIRED_VARIATION_FIELDS: Array<[keyof Variation, string]> = [
+type RequiredVariationField = "label" | "hook" | "headline" | "primaryText" | "cta";
+
+const REQUIRED_VARIATION_FIELDS: Array<[RequiredVariationField, string]> = [
   ["label", "Label"],
   ["hook", "Hook"],
   ["headline", "Headline"],
