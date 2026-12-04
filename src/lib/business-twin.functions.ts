@@ -79,12 +79,12 @@ export const saveBusinessTwin = createServerFn({ method: "POST" })
       .upsert(
         {
           user_id: context.userId,
-          business_profile: clean.businessProfile as unknown as Json,
-          audience_profile: clean.audienceProfile as unknown as Json,
-          positioning: clean.positioning as unknown as Json,
-          competitors: clean.competitors as unknown as Json,
-          market_insights: clean.marketInsights as unknown as Json,
-          evidence_sources: clean.evidenceSources as unknown as Json,
+            business_profile: clean.businessProfile as unknown as NonNullable<Json>,
+            audience_profile: clean.audienceProfile as unknown as NonNullable<Json>,
+            positioning: clean.positioning as unknown as NonNullable<Json>,
+            competitors: clean.competitors as unknown as NonNullable<Json>,
+            market_insights: clean.marketInsights as unknown as NonNullable<Json>,
+            evidence_sources: clean.evidenceSources as unknown as NonNullable<Json>,
         },
         { onConflict: "user_id" },
       )

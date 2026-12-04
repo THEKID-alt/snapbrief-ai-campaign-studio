@@ -340,7 +340,7 @@ export const updateCampaignSection = createServerFn({ method: "POST" })
         campaign_id: data.campaignId,
         user_id: context.userId,
         section_type: data.sectionType,
-        content: parsed.data as Json,
+        content: parsed.data as NonNullable<Json>,
       },
       { onConflict: "campaign_id,section_type" },
     );
@@ -408,7 +408,7 @@ export const generateCampaignContent = createServerFn({ method: "POST" })
             campaign_id: data.id,
             user_id: userId,
             section_type: s.sectionType,
-            content: s.content as Json,
+            content: s.content as NonNullable<Json>,
             is_demo: s.isDemo,
           })),
           { onConflict: "campaign_id,section_type" },
@@ -529,7 +529,7 @@ export const generateMissingCampaignSections = createServerFn({ method: "POST" }
             campaign_id: data.id,
             user_id: userId,
             section_type: s.sectionType,
-            content: s.content as Json,
+            content: s.content as NonNullable<Json>,
             is_demo: s.isDemo,
           })),
           { onConflict: "campaign_id,section_type", ignoreDuplicates: true },
@@ -673,8 +673,8 @@ export const regenerateCampaignAsset = createServerFn({ method: "POST" })
           userId,
           sectionId: sectionRow.id,
           sectionType: "ads",
-          previousContent: sectionRow.content as Json,
-          nextContent: nextContent as Json,
+          previousContent: sectionRow.content as NonNullable<Json>,
+          nextContent: nextContent as NonNullable<Json>,
           isDemo: result.isDemo,
           note: `Snapshot before regenerating ${targetLabel}`,
         });
@@ -710,8 +710,8 @@ export const regenerateCampaignAsset = createServerFn({ method: "POST" })
           userId,
           sectionId: sectionRow.id,
           sectionType: "social",
-          previousContent: sectionRow.content as Json,
-          nextContent: nextContent as Json,
+          previousContent: sectionRow.content as NonNullable<Json>,
+          nextContent: nextContent as NonNullable<Json>,
           isDemo: result.isDemo,
           note: `Snapshot before regenerating ${targetLabel}`,
         });
@@ -732,8 +732,8 @@ async function persistAssetSnapshotAndUpdate(args: {
   userId: string;
   sectionId: string;
   sectionType: "ads" | "social";
-  previousContent: Json;
-  nextContent: Json;
+  previousContent: NonNullable<Json>;
+  nextContent: NonNullable<Json>;
   isDemo: boolean;
   note: string;
 }) {
@@ -814,7 +814,7 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
           campaign_id: data.id,
           user_id: userId,
           section_type: data.sectionType,
-          content: existingSection.content as Json,
+          content: existingSection.content as NonNullable<Json>,
           source: "regenerate-section",
           note: "Snapshot before regenerating section",
         });
@@ -826,7 +826,7 @@ export const regenerateCampaignSection = createServerFn({ method: "POST" })
           campaign_id: data.id,
           user_id: userId,
           section_type: result.sectionType,
-          content: result.content as Json,
+          content: result.content as NonNullable<Json>,
           is_demo: result.isDemo,
         },
         { onConflict: "campaign_id,section_type" },

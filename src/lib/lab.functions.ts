@@ -379,7 +379,7 @@ export const runVariations = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { campaignContext } = await import("./ai/context.server");
     const { buildVariations } = await import("./ai/production.server");
-    const { variationsSchema } = await import("./production-schema");
+    const { validateVariationSet, variationsSchema } = await import("./production-schema");
     const { aiErrorMessage } = await import("./ai/generator.server");
 
     const { ctx } = await campaignContext(context.supabase, data.id, context.userId);
@@ -396,6 +396,8 @@ export const runVariations = createServerFn({ method: "POST" })
         recommendationNote: "",
         createdAt: now,
       }));
+      const checked = validateVariationSet(items, data.count);
+      if (!checked.ok) throw new Error(checked.error);
       const recommended = items.find((item) => item.label === set.recommended);
       const value = variationsSchema.parse({
         items,
@@ -407,7 +409,11 @@ export const runVariations = createServerFn({ method: "POST" })
       });
       const { error } = await context.supabase
         .from("campaigns")
-        .update({ variations: value as unknown as Json, selected_variation_id: null })
+        .update({
+          variations: value as unknown as Json,
+          selected_variation_id: null,
+          updated_at: now,
+        })
         .eq("id", data.id)
         .eq("user_id", context.userId);
       if (error) throw new Error(error.message);
@@ -477,7 +483,8 @@ export const saveVariation = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), variation: z.unknown() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { variationsSchema, variationSchema } = await import("./production-schema");
+    const { validateVariationEdit, variationsSchema, variationSchema } =
+      await import("./production-schema");
     const incoming = variationSchema.parse(data.variation);
     const { data: row, error: loadError } = await context.supabase
       .from("campaigns")
@@ -488,15 +495,18 @@ export const saveVariation = createServerFn({ method: "POST" })
     if (loadError) throw new Error(loadError.message);
     const parsed = variationsSchema.safeParse(row?.variations);
     if (!parsed.success) throw new Error("Generate variations first.");
+    const checked = validateVariationEdit(incoming, parsed.data.items);
+    if (!checked.ok) throw new Error(checked.error);
 
+    const now = new Date().toISOString();
     const value = variationsSchema.parse({
       ...parsed.data,
       items: parsed.data.items.map((item) => (item.id === incoming.id ? incoming : item)),
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     });
     const { error } = await context.supabase
       .from("campaigns")
-      .update({ variations: value as unknown as Json })
+      .update({ variations: value as unknown as Json, updated_at: now })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
@@ -598,7 +608,7 @@ export const createAssetFromVariation = createServerFn({ method: "POST" })
             .filter(Boolean)
             .join(". "),
         aspect_ratio: data.aspectRatio,
-        metadata: { source: "creative-lab", variationId: variation.id } as Json,
+        metadata: { source: "creative-lab", variationId: variation.id } as NonNullable<Json>,
       })
       .select("id")
       .single();

@@ -65,7 +65,7 @@ export const improveSectionFn = createServerFn({ method: "POST" })
         sectionType: data.sectionType,
         current: section.content,
         ...(data.instruction ? { instruction: data.instruction } : {}),
-      })) as Json;
+      })) as NonNullable<Json>;
     } catch (error) {
       throw new Error(aiErrorMessage(error));
     }
@@ -77,7 +77,7 @@ export const improveSectionFn = createServerFn({ method: "POST" })
         campaign_id: data.campaignId,
         user_id: context.userId,
         section_type: data.sectionType,
-        content: section.content as Json,
+        content: section.content as NonNullable<Json>,
         source: "make-it-better",
         note: data.instruction ?? "Snapshot before AI improvement",
       });
@@ -142,7 +142,7 @@ export const restoreSectionVersion = createServerFn({ method: "POST" })
         campaign_id: data.campaignId,
         user_id: context.userId,
         section_type: version.section_type,
-        content: section.content as Json,
+        content: section.content as NonNullable<Json>,
         source: "restore",
         note: "Snapshot before restoring an earlier version",
       });
@@ -150,7 +150,7 @@ export const restoreSectionVersion = createServerFn({ method: "POST" })
 
     const { error: updateError } = await context.supabase
       .from("campaign_sections")
-      .update({ content: version.content as Json })
+      .update({ content: version.content as NonNullable<Json> })
       .eq("id", section.id)
       .eq("user_id", context.userId);
     if (updateError) throw new Error(updateError.message);

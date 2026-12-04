@@ -49,6 +49,46 @@ export const PLATFORM_BRIEFS: Record<PlatformId, string> = {
     "Marketing email: subject line, preview text, greeting, 120-220 word body in short paragraphs, single primary CTA button label, sign-off.",
 };
 
+export const PLATFORM_SUPPORTS_HASHTAGS: Record<PlatformId, boolean> = {
+  instagram: true,
+  instagram_stories: true,
+  tiktok: true,
+  youtube_shorts: true,
+  facebook: true,
+  linkedin: true,
+  landing: false,
+  email: false,
+};
+
+/** Normalizes and validates one platform adaptation before persisting it. */
+export function normalizePlatformAdaptation(input: unknown): PlatformAdaptation {
+  const parsed = platformAdaptationSchema.parse(input);
+  const body = parsed.body.trim();
+  if (!body) {
+    throw new Error(`Add body copy for ${PLATFORM_LABELS[parsed.platform]} before saving.`);
+  }
+  const hashtags = PLATFORM_SUPPORTS_HASHTAGS[parsed.platform]
+    ? Array.from(
+        new Set(
+          parsed.hashtags
+            .map((tag) => tag.trim())
+            .filter(Boolean)
+            .map((tag) => (tag.startsWith("#") ? tag : `#${tag.replace(/^#+/, "")}`)),
+        ),
+      )
+    : [];
+  return {
+    ...parsed,
+    format: parsed.format.trim(),
+    tone: parsed.tone.trim(),
+    headline: parsed.headline.trim(),
+    body,
+    cta: parsed.cta.trim(),
+    hashtags,
+    notes: parsed.notes.trim(),
+  };
+}
+
 export const platformAdaptationSchema = z.object({
   platform: platformIdSchema,
   format: z.string().default(""),
@@ -100,6 +140,14 @@ export const CONSISTENCY_LABELS: Record<ConsistencyDimension, string> = {
   creativeSystem: "Creative system",
 };
 
+export const CONSISTENCY_DIMENSION_DESCRIPTIONS: Record<ConsistencyDimension, string> = {
+  brandIdentity: "Voice, tone, and brand personality stay recognizable across platforms.",
+  coreMessage: "Main value proposition and audience framing remain aligned.",
+  cta: "Calls to action guide the audience toward a coherent next step.",
+  productTruth: "Product facts, offer details, and claims match without contradictions.",
+  creativeSystem: "Visual and verbal framing feels like one campaign, not unrelated posts.",
+};
+
 export const consistencyIssueSchema = z.object({
   dimension: z.enum(CONSISTENCY_DIMENSIONS).default("coreMessage"),
   platform: z.string().default(""),
@@ -122,6 +170,7 @@ export const consistencyCheckSchema = z.object({
       creativeSystem: z.number().min(0).max(100).default(0),
     })
     .default({}),
+  dimensionNotes: z.record(z.string(), z.string()).default({}),
   issues: z.array(consistencyIssueSchema).default([]),
   intentionalDifferences: z.array(z.string()).default([]),
   platformsChecked: z.array(z.string()).default([]),
@@ -151,6 +200,15 @@ export const HEALTH_LABELS: Record<HealthDimension, string> = {
   completeness: "Completeness",
 };
 
+export const HEALTH_DIMENSION_DESCRIPTIONS: Record<HealthDimension, string> = {
+  clarity: "How quickly the audience understands what the product is and why it matters.",
+  persuasion: "Strength of the angle, benefits, and audience relevance in the actual copy.",
+  consistency: "Alignment between brand voice, persona, product truth, and channel messaging.",
+  quality: "Specificity, polish, and native fit of the generated campaign assets.",
+  ctaStrength: "Clarity and friction-free motivation of the calls to action.",
+  completeness: "Coverage across core campaign sections, adaptations, and production assets.",
+};
+
 export const healthSchema = z.object({
   score: z.number().min(0).max(100),
   summary: z.string().default(""),
@@ -164,6 +222,7 @@ export const healthSchema = z.object({
       completeness: z.number().min(0).max(100).default(0),
     })
     .default({}),
+  dimensionNotes: z.record(z.string(), z.string()).default({}),
   strengths: z.array(z.string()).default([]),
   weaknesses: z.array(z.string()).default([]),
   recommendations: z

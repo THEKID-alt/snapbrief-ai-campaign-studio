@@ -131,12 +131,13 @@ export const savePlatformAdaptation = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), adaptation: z.unknown() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { platformAdaptationsSchema, platformAdaptationSchema } =
+    const { normalizePlatformAdaptation, platformAdaptationsSchema } =
       await import("./platform-schema");
-    const incoming = platformAdaptationSchema.parse({
+    const now = new Date().toISOString();
+    const incoming = normalizePlatformAdaptation({
       ...(data.adaptation as Record<string, unknown>),
       edited: true,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     });
 
     const { data: row, error: loadError } = await context.supabase
@@ -156,11 +157,11 @@ export const savePlatformAdaptation = createServerFn({ method: "POST" })
 
     const value = platformAdaptationsSchema.parse({
       items: next,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     });
     const { error } = await context.supabase
       .from("campaigns")
-      .update({ platform_adaptations: value as unknown as Json })
+      .update({ platform_adaptations: value as unknown as Json, updated_at: now })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);

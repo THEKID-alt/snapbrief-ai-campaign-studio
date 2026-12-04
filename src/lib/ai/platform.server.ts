@@ -131,7 +131,7 @@ export async function improveAdaptation(
   };
 }
 
-const CONSISTENCY_SHAPE = `{"score":number,"summary":string,"scores":{"brandIdentity":number,"coreMessage":number,"cta":number,"productTruth":number,"creativeSystem":number},"issues":[{"dimension":"brandIdentity"|"coreMessage"|"cta"|"productTruth"|"creativeSystem","platform":string,"severity":"high"|"medium"|"low","problem":string,"fix":string,"intentional":boolean}],"intentionalDifferences":[string]}`;
+const CONSISTENCY_SHAPE = `{"score":number,"summary":string,"scores":{"brandIdentity":number,"coreMessage":number,"cta":number,"productTruth":number,"creativeSystem":number},"dimensionNotes":{"brandIdentity":string,"coreMessage":string,"cta":string,"productTruth":string,"creativeSystem":string},"issues":[{"dimension":"brandIdentity"|"coreMessage"|"cta"|"productTruth"|"creativeSystem","platform":string,"severity":"high"|"medium"|"low","problem":string,"fix":string,"intentional":boolean}],"intentionalDifferences":[string]}`;
 
 /** Cross-platform consistency audit across the stored adaptations. */
 export async function checkConsistency(
@@ -145,10 +145,12 @@ export async function checkConsistency(
       temperature: 0.4,
       prompt: [
         "Audit these platform adaptations of one campaign for cross-platform consistency.",
+        "Compare the actual adaptations against the campaign's brand kit, customer persona/audience, product truth, and core strategy.",
         "Judge brand identity (voice, words, personality), core message, call to action, product truth (no contradictions or invented claims) and creative system (visual/verbal system).",
+        "In `dimensionNotes`, write one concise, evidence-based sentence per dimension referencing actual copy or gaps you observed.",
         "Platform-native differences in length, format, register and rhythm are correct and expected: list those under `intentionalDifferences` and set `intentional` true if you still report them.",
         "Only report a real issue you can point at in the copy. If everything is consistent, return an empty `issues` array.",
-        "All scores are 0-100. `score` is the overall consistency score.",
+        "All scores are 0-100. `score` is the overall consistency score. Never invent or estimate performance metrics (CTR, conversion rate, ROAS, reach).",
         "",
         contextBlock(ctx),
         "",
@@ -170,7 +172,7 @@ export async function checkConsistency(
   };
 }
 
-const HEALTH_SHAPE = `{"score":number,"summary":string,"dimensions":{"clarity":number,"persuasion":number,"consistency":number,"quality":number,"ctaStrength":number,"completeness":number},"strengths":[string],"weaknesses":[string],"recommendations":[{"title":string,"detail":string,"priority":"high"|"medium"|"low","target":string}],"warnings":[string]}`;
+const HEALTH_SHAPE = `{"score":number,"summary":string,"dimensions":{"clarity":number,"persuasion":number,"consistency":number,"quality":number,"ctaStrength":number,"completeness":number},"dimensionNotes":{"clarity":string,"persuasion":string,"consistency":string,"quality":string,"ctaStrength":string,"completeness":string},"strengths":[string],"weaknesses":[string],"recommendations":[{"title":string,"detail":string,"priority":"high"|"medium"|"low","target":string}],"warnings":[string]}`;
 
 /** Campaign health review across clarity, persuasion, consistency, quality, CTA, completeness. */
 export async function reviewHealth(
@@ -189,10 +191,12 @@ export async function reviewHealth(
       temperature: 0.35,
       prompt: [
         "Review the real state of this campaign as a demanding marketing director.",
+        "Evaluate the actual campaign sections, adaptations, and assets against the supplied brand kit, audience/persona, product facts, and campaign objective.",
         "Score clarity, persuasion, consistency, quality, CTA strength and completeness from 0-100, then give an overall `score`.",
+        "In `dimensionNotes`, write one concrete sentence per dimension explaining the score based on actual copy and any misalignment between brand, audience, product, and messaging.",
         "`warnings` lists factual risks: unsupported claims, missing product truth, contradictions, placeholder or demo-looking content, missing assets. Empty array when there are none.",
         "`recommendations[].target` should name a campaign section when it applies (strategy, ads, social, email, video, landing) — otherwise leave it empty.",
-        "Never estimate performance, conversion rates, reach or any metric you cannot measure. Judge only the content in front of you.",
+        "Never estimate or fabricate performance metrics (CTR, conversion rate, ROAS, reach, impressions, revenue). Judge only the actual content in front of you.",
         "Recommendations are creative hypotheses to try, not measured results.",
         "",
         contextBlock(ctx),

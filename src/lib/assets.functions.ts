@@ -73,7 +73,7 @@ export const syncPlannedAssets = createServerFn({ method: "POST" })
         status: "pending",
         prompt: item.prompt,
         aspect_ratio: item.aspectRatio,
-        metadata: { source: "asset-plan", description: item.description } as Json,
+        metadata: { source: "asset-plan", description: item.description } as NonNullable<Json>,
       }));
     if (!rows.length) return { created: 0 };
 
@@ -107,7 +107,7 @@ export const createAssetSlot = createServerFn({ method: "POST" })
         status: "pending",
         prompt: data.prompt || null,
         aspect_ratio: data.aspectRatio,
-        metadata: { source: "manual" } as Json,
+        metadata: { source: "manual" } as NonNullable<Json>,
       })
       .select("id")
       .single();
@@ -173,7 +173,7 @@ export const generateAssetImage = createServerFn({ method: "POST" })
           aspect_ratio: source.aspect_ratio,
           version: source.version + 1,
           parent_asset_id: source.id,
-          metadata: { source: "variation", instruction: data.instruction ?? "" } as Json,
+          metadata: { source: "variation", instruction: data.instruction ?? "" } as NonNullable<Json>,
         })
         .select("id")
         .single();
@@ -259,7 +259,7 @@ export const generateAssetImage = createServerFn({ method: "POST" })
         model: image.model,
         kind: "image",
         status: "succeeded",
-        metadata: { assetId: targetId } as Json,
+        metadata: { assetId: targetId } as NonNullable<Json>,
       });
 
       const { data: signed } = await supabase.storage

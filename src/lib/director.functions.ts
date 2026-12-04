@@ -86,7 +86,7 @@ export const saveClarifyingAnswers = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("campaigns")
-      .update({ answers: data.answers as unknown as Json })
+      .update({ answers: data.answers as unknown as NonNullable<Json> })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
@@ -331,7 +331,7 @@ export const askSnapBrief = createServerFn({ method: "POST" })
             campaign_id: data.id,
             user_id: userId,
             section_type: sectionType,
-            content: improved as Json,
+            content: improved as NonNullable<Json>,
             is_demo: false,
           },
           { onConflict: "campaign_id,section_type" },
@@ -351,7 +351,7 @@ export const askSnapBrief = createServerFn({ method: "POST" })
           status: "pending",
           prompt: item.prompt,
           aspect_ratio: item.aspectRatio,
-          metadata: { source: "ask-snapbrief" } as Json,
+          metadata: { source: "ask-snapbrief" } as NonNullable<Json>,
         }));
         const { error } = await supabase.from("campaign_assets").insert(rows);
         if (!error) queued.push(...rows.map((r) => r.name));
@@ -371,7 +371,11 @@ export const askSnapBrief = createServerFn({ method: "POST" })
         user_id: userId,
         role: "assistant",
         content: summary,
-        actions: { updatedSections: updated, queuedAssets: queued, intent: edit.intent } as Json,
+        actions: {
+          updatedSections: updated,
+          queuedAssets: queued,
+          intent: edit.intent,
+        } as NonNullable<Json>,
       });
 
       return { summary, updatedSections: updated, queuedAssets: queued };
@@ -382,7 +386,7 @@ export const askSnapBrief = createServerFn({ method: "POST" })
         user_id: userId,
         role: "assistant",
         content: `I couldn't apply that change: ${message}`,
-        actions: { failed: true } as Json,
+        actions: { failed: true } as NonNullable<Json>,
       });
       throw new Error(message);
     }
@@ -647,7 +651,7 @@ export const saveProductBasics = createServerFn({ method: "POST" })
       .from("campaigns")
       .update({
         name: data.name,
-        product: product as unknown as Json,
+        product: product as unknown as NonNullable<Json>,
         product_url: data.productUrl || null,
       })
       .eq("id", data.id)
