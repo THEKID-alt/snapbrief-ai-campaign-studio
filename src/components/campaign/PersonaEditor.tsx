@@ -27,7 +27,13 @@ const LIST_FIELDS: Array<[keyof Persona, string]> = [
 ];
 
 /** Editable AI customer persona — owner edits take precedence over AI output. */
-export function PersonaEditor({ campaignId }: { campaignId: string }) {
+export function PersonaEditor({
+  campaignId,
+  onDirtyChange,
+}: {
+  campaignId: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const queryClient = useQueryClient();
   const fetchState = useServerFn(getPlatformState);
   const generate = useServerFn(generatePersona);
@@ -56,6 +62,11 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
     });
   }, [server]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(server);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["platform-state", campaignId] });
@@ -113,6 +124,7 @@ export function PersonaEditor({ campaignId }: { campaignId: string }) {
               {edited ? "Owner-edited" : "AI-generated"}
             </Badge>
           )}
+          {dirty && <Badge variant="outline">Unsaved changes</Badge>}
           <Button
             size="sm"
             onClick={() => {

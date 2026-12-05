@@ -80,7 +80,7 @@ export const runPlatformAdaptations = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { campaignContext } = await import("./ai/context.server");
     const { adaptForPlatform } = await import("./ai/platform.server");
-    const { platformAdaptationsSchema, platformAdaptationSchema } =
+    const { normalizePlatformAdaptation, platformAdaptationsSchema } =
       await import("./platform-schema");
     const { aiErrorMessage } = await import("./ai/generator.server");
 
@@ -102,7 +102,7 @@ export const runPlatformAdaptations = createServerFn({ method: "POST" })
           ...(data.instruction ? { instruction: data.instruction } : {}),
           sections: (sections ?? []).map((s) => ({ type: s.section_type, content: s.content })),
         });
-        produced.push(platformAdaptationSchema.parse({ ...adaptation, platform, edited: false }));
+        produced.push(normalizePlatformAdaptation({ ...adaptation, platform, edited: false }));
       }
 
       const merged = [
@@ -183,7 +183,7 @@ export const improveAdaptationFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { campaignContext } = await import("./ai/context.server");
     const { improveAdaptation } = await import("./ai/platform.server");
-    const { platformAdaptationsSchema, platformAdaptationSchema } =
+    const { normalizePlatformAdaptation, platformAdaptationsSchema } =
       await import("./platform-schema");
     const { aiErrorMessage } = await import("./ai/generator.server");
 
@@ -199,7 +199,7 @@ export const improveAdaptationFn = createServerFn({ method: "POST" })
         current,
         instruction: data.instruction,
       });
-      const next = platformAdaptationSchema.parse({
+      const next = normalizePlatformAdaptation({
         ...adaptation,
         platform: data.platform,
         edited: false,

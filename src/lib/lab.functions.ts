@@ -438,7 +438,8 @@ export const reworkVariationFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { campaignContext } = await import("./ai/context.server");
     const { reworkVariation } = await import("./ai/production.server");
-    const { variationsSchema, variationSchema } = await import("./production-schema");
+    const { validateVariationEdit, variationsSchema, variationSchema } =
+      await import("./production-schema");
     const { aiErrorMessage } = await import("./ai/generator.server");
 
     const { campaign, ctx } = await campaignContext(context.supabase, data.id, context.userId);
@@ -460,6 +461,8 @@ export const reworkVariationFn = createServerFn({ method: "POST" })
         id: current.id,
         createdAt: current.createdAt,
       });
+      const checked = validateVariationEdit(merged, parsed.data.items);
+      if (!checked.ok) throw new Error(checked.error);
       const value = variationsSchema.parse({
         ...parsed.data,
         items: parsed.data.items.map((item) => (item.id === current.id ? merged : item)),

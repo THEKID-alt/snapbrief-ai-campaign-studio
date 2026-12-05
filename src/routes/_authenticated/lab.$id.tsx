@@ -3,6 +3,16 @@ import { ABComparison } from "@/components/campaign/ABComparison";
 import { CampaignNav } from "@/components/campaign/CampaignNav";
 import { HookLab } from "@/components/campaign/HookLab";
 import { TextAreaField, TextField } from "@/components/campaign/fields";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,13 +32,16 @@ import {
   ASPECT_RATIOS,
   LEVERS,
   LEVER_LABELS,
+  VARIATION_COUNT_MAX,
+  VARIATION_COUNT_MIN,
+  validateVariationEdit,
   type Lever,
   type Variation,
 } from "@/lib/production-schema";
 import { getProfile } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
@@ -41,7 +54,7 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/lab/$id")({
@@ -103,18 +116,46 @@ function LabPage() {
   const imageConfigured = Boolean(imageProvider?.configured);
 
   const [levers, setLevers] = useState<Lever[]>(["hook", "visualDirection", "cta"]);
-  const [count, setCount] = useState(4);
+  const [countInput, setCountInput] = useState("4");
   const [instruction, setInstruction] = useState("");
   const [aspect, setAspect] = useState<string>("1:1");
   const [drafts, setDrafts] = useState<Record<string, Variation>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [improveText, setImproveText] = useState<Record<string, string>>({});
 
+  useEffect(() => {
+    setDrafts({});
+    setImproveText({});
+  }, [id]);
+
+  const parsedCount = Number(countInput);
+  const countValid =
+    countInput.trim() !== "" &&
+    Number.isInteger(parsedCount) &&
+    parsedCount >= VARIATION_COUNT_MIN &&
+    parsedCount <= VARIATION_COUNT_MAX;
+  const countError = countValid
+    ? null
+    : `Choose a whole number between ${VARIATION_COUNT_MIN} and ${VARIATION_COUNT_MAX} variations.`;
+
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["lab", id] });
 
   const variations = stateQuery.data?.variations ?? null;
   const items = variations?.items ?? [];
   const selectedId = stateQuery.data?.selectedVariationId ?? null;
+  const dirtyVariationIds = items
+    .filter(
+      (item) =>
+        drafts[item.id] !== undefined && JSON.stringify(drafts[item.id]) !== JSON.stringify(item),
+    )
+    .map((item) => item.id);
+  const hasUnsavedVariations = dirtyVariationIds.length > 0;
+
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: () => hasUnsavedVariations,
+    enableBeforeUnload: () => hasUnsavedVariations,
+    withResolver: true,
+  });
 
   const generateMutation = useMutation({
     mutationFn: () =>
@@ -122,7 +163,7 @@ function LabPage() {
         data: {
           id,
           levers,
-          count,
+          count: parsedCount,
           ...(instruction.trim() ? { instruction: instruction.trim() } : {}),
         },
       }),
@@ -166,6 +207,7 @@ function LabPage() {
     mutationFn: (variation: Variation) => save({ data: { id, variation } }),
     onSuccess: async (_data, variation) => {
       setDrafts((prev) => {
+        if (JSON.stringify(prev[variation.id]) !== JSON.stringify(variation)) return prev;
         const next = { ...prev };
         delete next[variation.id];
         return next;
@@ -288,16 +330,21 @@ function LabPage() {
             <Input
               id="variation-count"
               type="number"
-              min={4}
-              max={10}
-              value={count}
-              onChange={(event) =>
-                setCount(Math.min(10, Math.max(4, Number(event.target.value) || 4)))
-              }
+              min={VARIATION_COUNT_MIN}
+              max={VARIATION_COUNT_MAX}
+              value={countInput}
+              aria-invalid={!countValid}
+              onChange={(event) => setCountInput(event.target.value)}
             />
+            {countError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {countError}
+              </p>
+            ) : (
             <p className="text-xs text-muted-foreground">
               Between 4 and 10. Four is the usual sweet spot.
             </p>
+            )}
           </div>
           <div>
             <p className="text-sm font-medium">Image shape for new key visuals</p>
@@ -333,21 +380,25 @@ function LabPage() {
 
         <Button
           onClick={() => {
+            if (!countValid) {
+              toast.error(countError ?? "Choose between 4 and 10 variations.");
+              return;
+            }
             if (
-              Object.keys(drafts).length &&
+              hasUnsavedVariations &&
               !window.confirm("Replace variations and discard unsaved variation edits?")
             )
               return;
             generateMutation.mutate();
           }}
-          disabled={!textConfigured || generateMutation.isPending}
+          disabled={!textConfigured || !countValid || generateMutation.isPending}
         >
           {generateMutation.isPending ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
             <Sparkles className="size-4" />
           )}
-          Generate {count} variation{count === 1 ? "" : "s"}
+          Generate {countValid ? parsedCount : VARIATION_COUNT_MIN} variations
         </Button>
       </section>
 
@@ -371,6 +422,7 @@ function LabPage() {
           {items.map((item) => {
             const draft = drafts[item.id] ?? item;
             const dirty = JSON.stringify(draft) !== JSON.stringify(item);
+            const editCheck = dirty ? validateVariationEdit(draft, items) : { ok: true as const };
             const isSelected = selectedId === item.id;
             const recommended = variations?.recommendedId === item.id;
             return (
@@ -393,7 +445,13 @@ function LabPage() {
                     <Button
                       size="sm"
                       variant={isSelected ? "secondary" : "default"}
-                      onClick={() => selectMutation.mutate(isSelected ? "" : item.id)}
+                      onClick={() => {
+                        if (dirty) {
+                          toast.error("Save your variation edits before selecting this route.");
+                          return;
+                        }
+                        selectMutation.mutate(isSelected ? "" : item.id);
+                      }}
                       disabled={selectMutation.isPending}
                     >
                       <CheckCircle2 className="size-4" />
@@ -468,8 +526,14 @@ function LabPage() {
                 <div className="mt-4 flex flex-wrap items-end gap-2">
                   <Button
                     size="sm"
-                    onClick={() => saveMutation.mutate(draft)}
-                    disabled={!dirty || saveMutation.isPending}
+                    onClick={() => {
+                      if (!editCheck.ok) {
+                        toast.error(editCheck.error);
+                        return;
+                      }
+                      saveMutation.mutate(draft);
+                    }}
+                    disabled={!dirty || !editCheck.ok || saveMutation.isPending}
                   >
                     {saveMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -481,7 +545,13 @@ function LabPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => assetMutation.mutate(item.id)}
+                    onClick={() => {
+                      if (dirty) {
+                        toast.error("Save your variation edits before creating a key visual.");
+                        return;
+                      }
+                      assetMutation.mutate(item.id);
+                    }}
                     disabled={!imageConfigured || assetMutation.isPending}
                   >
                     {assetMutation.isPending ? (
@@ -498,6 +568,11 @@ function LabPage() {
                     </span>
                   )}
                 </div>
+                {!editCheck.ok && (
+                  <p role="alert" className="mt-2 text-xs text-destructive">
+                    {editCheck.error}
+                  </p>
+                )}
 
                 <div className="mt-4 rounded-xl border border-border p-4">
                   <p className="text-sm font-medium">Make it better</p>
@@ -554,6 +629,41 @@ function LabPage() {
       <div className="mt-6">
         <ABComparison campaignId={id} variations={items} />
       </div>
+
+      <AlertDialog
+        open={navigationBlocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && navigationBlocker.status === "blocked") navigationBlocker.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>You have unsaved variation edits</AlertDialogTitle>
+            <AlertDialogDescription>
+              Unsaved changes in {dirtyVariationIds.length} variation
+              {dirtyVariationIds.length === 1 ? "" : "s"} will be lost if you leave without saving.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                if (navigationBlocker.status === "blocked") navigationBlocker.reset();
+              }}
+            >
+              Stay & keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                setDrafts({});
+                if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+              }}
+            >
+              Discard & leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>,
   );
 }

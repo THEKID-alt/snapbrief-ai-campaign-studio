@@ -2,6 +2,16 @@ import { AppShell } from "@/components/app/AppShell";
 import { CampaignNav } from "@/components/campaign/CampaignNav";
 import { PersonaEditor } from "@/components/campaign/PersonaEditor";
 import { TextAreaField, TextField } from "@/components/campaign/fields";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +39,7 @@ import { getProfile } from "@/lib/profile.functions";
 import { copyToClipboard } from "@/lib/export";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Copy, Loader2, RefreshCw, Save, Sparkles, Wand2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -99,6 +109,7 @@ function DirectorPage() {
   const [instruction, setInstruction] = useState("");
   const [draft, setDraft] = useState<ProductionPlan | null>(null);
   const [busyPart, setBusyPart] = useState<PlanPart | null>(null);
+  const [personaDirty, setPersonaDirty] = useState(false);
 
   const serverPlan = stateQuery.data?.plan ?? null;
 
@@ -121,6 +132,12 @@ function DirectorPage() {
 
   const plan = draft;
   const dirty = Boolean(plan && serverPlan && JSON.stringify(plan) !== JSON.stringify(serverPlan));
+  const hasAnyUnsaved = dirty || personaDirty;
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: () => hasAnyUnsaved,
+    enableBeforeUnload: () => hasAnyUnsaved,
+    withResolver: true,
+  });
 
   const generateMutation = useMutation({
     mutationFn: () =>
@@ -494,8 +511,48 @@ function DirectorPage() {
       )}
 
       <div className="mt-6">
-        <PersonaEditor campaignId={id} />
+        <PersonaEditor key={id} campaignId={id} onDirtyChange={setPersonaDirty} />
       </div>
+
+      <AlertDialog
+        open={navigationBlocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && navigationBlocker.status === "blocked") navigationBlocker.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>You have unsaved edits</AlertDialogTitle>
+            <AlertDialogDescription>
+              Unsaved changes in{" "}
+              {[
+                ...(dirty ? ["Production plan"] : []),
+                ...(personaDirty ? ["AI customer persona"] : []),
+              ].join(" and ")}{" "}
+              will be lost if you leave without saving.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                if (navigationBlocker.status === "blocked") navigationBlocker.reset();
+              }}
+            >
+              Stay & keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                setDraft(serverPlan);
+                setPersonaDirty(false);
+                if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+              }}
+            >
+              Discard & leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {plan === null && serverPlan === null && (
         <p className="sr-only">{JSON.stringify(emptyPlan()).slice(0, 0)}</p>
