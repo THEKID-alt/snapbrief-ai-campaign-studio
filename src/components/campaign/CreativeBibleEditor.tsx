@@ -2,6 +2,7 @@ import { ListEditor } from "@/components/campaign/ListEditor";
 import { TextAreaField, TextField } from "@/components/campaign/fields";
 import { Button } from "@/components/ui/button";
 import { saveCreativeBible } from "@/lib/director.functions";
+import { clearSubmittedDraft } from "@/lib/draft-save";
 import { creativeBibleSchema, type CreativeBible } from "@/lib/intelligence-schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,9 +42,9 @@ export function CreativeBibleEditor({
   }, [dirty, onDirtyChange]);
 
   const mutation = useMutation({
-    mutationFn: () => save({ data: { id: campaignId, creativeBible: form } }),
-    onSuccess: async () => {
-      setDraft(null);
+    mutationFn: (submitted: CreativeBible) => save({ data: { id: campaignId, creativeBible: submitted } }),
+    onSuccess: async (_saved, submitted) => {
+      setDraft((prev) => clearSubmittedDraft(prev ?? undefined, submitted) ?? null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] }),
         queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
@@ -71,7 +72,7 @@ export function CreativeBibleEditor({
           </Button>
           <Button
             size="sm"
-            onClick={() => mutation.mutate()}
+            onClick={() => mutation.mutate(form)}
             disabled={!dirty || mutation.isPending}
           >
             {mutation.isPending ? (

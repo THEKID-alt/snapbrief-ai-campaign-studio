@@ -71,9 +71,9 @@ export function normalizePlatformAdaptation(input: unknown): PlatformAdaptation 
     ? Array.from(
         new Set(
           parsed.hashtags
-            .map((tag) => tag.trim())
+            .map((tag) => tag.trim().replace(/^#+/, ""))
             .filter(Boolean)
-            .map((tag) => (tag.startsWith("#") ? tag : `#${tag.replace(/^#+/, "")}`)),
+            .map((tag) => `#${tag}`),
         ),
       )
     : [];

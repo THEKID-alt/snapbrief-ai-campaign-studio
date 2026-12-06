@@ -21,12 +21,16 @@ export function SectionImprove({
   isDirty,
   onApplied,
   aiConfigured = true,
+  externalBusy = false,
+  onBusyChange,
 }: {
   campaignId: string;
   section: SectionType;
   isDirty: boolean;
   onApplied: () => void;
   aiConfigured?: boolean;
+  externalBusy?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const client = useQueryClient();
   const improve = useServerFn(improveSectionFn);
@@ -81,6 +85,10 @@ export function SectionImprove({
       toast.error("Could not restore version", { description: error.message }),
   });
   const busy = improveMutation.isPending || restoreMutation.isPending;
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
 
   return (
     <div className="mt-4 rounded-xl border border-border bg-card p-4">
@@ -119,7 +127,7 @@ export function SectionImprove({
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
-          disabled={!aiConfigured || busy}
+          disabled={!aiConfigured || busy || externalBusy}
           onClick={() => confirmDiscard() && improveMutation.mutate()}
         >
           {improveMutation.isPending ? (
@@ -168,7 +176,7 @@ export function SectionImprove({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || externalBusy}
                   onClick={() => confirmDiscard() && restoreMutation.mutate(v.id)}
                 >
                   Restore

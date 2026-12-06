@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { getProviderStatus } from "@/lib/director.functions";
 import { copyToClipboard } from "@/lib/export";
+import { clearSubmittedDraft } from "@/lib/draft-save";
 import {
   createAssetFromVariation,
   getLabState,
@@ -72,6 +73,8 @@ export const Route = createFileRoute("/_authenticated/lab/$id")({
         content: "Generate, compare and refine real creative variations of one campaign.",
       },
       { name: "robots", content: "noindex" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: LabPage,
@@ -91,6 +94,10 @@ const TEXT_KEYS: Array<[keyof Variation, string, number?]> = [
 
 function LabPage() {
   const { id } = Route.useParams();
+  return <LabEditor key={id} id={id} />;
+}
+
+function LabEditor({ id }: { id: string }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -207,7 +214,7 @@ function LabPage() {
     mutationFn: (variation: Variation) => save({ data: { id, variation } }),
     onSuccess: async (_data, variation) => {
       setDrafts((prev) => {
-        if (JSON.stringify(prev[variation.id]) !== JSON.stringify(variation)) return prev;
+        if (clearSubmittedDraft(prev[variation.id], variation) !== undefined) return prev;
         const next = { ...prev };
         delete next[variation.id];
         return next;
@@ -391,7 +398,7 @@ function LabPage() {
               return;
             generateMutation.mutate();
           }}
-          disabled={!textConfigured || !countValid || generateMutation.isPending}
+          disabled={!textConfigured || !countValid || generateMutation.isPending || reworkMutation.isPending || saveMutation.isPending}
         >
           {generateMutation.isPending ? (
             <Loader2 className="size-4 animate-spin" />
@@ -418,7 +425,7 @@ function LabPage() {
           </p>
         </div>
       ) : (
-        <div className="mt-6 space-y-4">
+        <fieldset disabled={generateMutation.isPending || reworkMutation.isPending} className="mt-6 min-w-0 space-y-4">
           {items.map((item) => {
             const draft = drafts[item.id] ?? item;
             const dirty = JSON.stringify(draft) !== JSON.stringify(item);
@@ -460,7 +467,7 @@ function LabPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={!textConfigured || reworkMutation.isPending}
+                      disabled={!textConfigured || reworkMutation.isPending || generateMutation.isPending || saveMutation.isPending}
                       onClick={() => {
                         if (
                           dirty &&
@@ -533,7 +540,7 @@ function LabPage() {
                       }
                       saveMutation.mutate(draft);
                     }}
-                    disabled={!dirty || !editCheck.ok || saveMutation.isPending}
+                    disabled={!dirty || !editCheck.ok || saveMutation.isPending || generateMutation.isPending || reworkMutation.isPending}
                   >
                     {saveMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -590,6 +597,8 @@ function LabPage() {
                       disabled={
                         !textConfigured ||
                         reworkMutation.isPending ||
+                        generateMutation.isPending ||
+                        saveMutation.isPending ||
                         !(improveText[item.id] ?? "").trim()
                       }
                       onClick={() => {
@@ -613,7 +622,7 @@ function LabPage() {
               </section>
             );
           })}
-        </div>
+        </fieldset>
       )}
 
       <div className="mt-6">

@@ -1,4 +1,18 @@
 # Sections 29–36 finish + QA
+## Original MVP verification — 2026-12-06, baseline 02eabc6
+- [x] Baseline clean working tree inspected; existing edits preserved.
+- [x] Full tests: baseline 46 pass / 1 fail; after fixes 54 pass / 0 fail across 8 files.
+- [x] Fixed repeated hashtag prefixes; all eight platform format tests pass.
+- [x] Fixed save completion discarding later edits in Director, workspace and Creative Bible; preserved adaptation hashtag typing; isolated Director/Lab/Platforms by campaign; blocked overlapping destructive operations and section switching while busy.
+- [x] Added regression coverage for save reconciliation and generation/manual/rework variation validation.
+- [x] Source reviewed: Persona save/reset/regenerate, Director save/regenerate/navigation, Lab generation/save/rework/navigation, Platforms generate/improve/save/navigation, workspace edits/save/version restore, wizard draft/generation, authenticated server ownership, normalization and legacy dimension-note defaults.
+- [x] Public browser checks: landing/sign-in navigation, six protected-route redirects, mobile 390px with no horizontal overflow; no failed app HTTP requests.
+- [ ] Browser found auth hydration mismatch on protected-route redirects; not resolved or retested before credits ran out.
+- [ ] Disposable campaign workflow blocked: test-account session command rejected; no campaign data created or modified, no live AI called, provider configuration not verified.
+- [ ] Full lint launched but no completed result available; changed-file formatting still needs verification.
+- [ ] Latest automated report was build OK before required package update; corrected root error-boundary prop typing after update. Final automated validation pending; separate manual typecheck/production build not run because environment instructions prohibit them.
+- [ ] Final tests/lint/browser regression and commit pending available credits; MVP not declared complete.
+
 - [ ] Compare available master specification with current tools; report unavailable source text as a blocker.
 - [ ] Enforce 4–10 generated variations and protect unsaved variation/persona edits.
 - [ ] Complete health/consistency details and platform editing controls.

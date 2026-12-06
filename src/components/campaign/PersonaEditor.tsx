@@ -9,6 +9,7 @@ import {
   savePersona,
 } from "@/lib/platform.functions";
 import { getProviderStatus } from "@/lib/director.functions";
+import { reconcileSavedDraft } from "@/lib/draft-save";
 import type { Persona } from "@/lib/intelligence-schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -85,7 +86,7 @@ export function PersonaEditor({
     mutationFn: (persona: Persona) => save({ data: { id: campaignId, persona } }),
     onSuccess: async (saved, submitted) => {
       lastSynced.current = JSON.stringify(saved);
-      setDraft((prev) => (JSON.stringify(prev) === JSON.stringify(submitted) ? saved : prev));
+      setDraft((prev) => reconcileSavedDraft(prev, submitted, saved));
       await invalidate();
       toast.success("Persona saved");
     },
@@ -195,7 +196,7 @@ export function PersonaEditor({
           No persona yet. Generate one from your product, objective and audience.
         </p>
       ) : (
-        <div className="mt-5 space-y-4">
+        <fieldset disabled={generateMutation.isPending || resetMutation.isPending} className="mt-5 min-w-0 space-y-4">
           <TextField
             id="persona-name"
             label="Name"
@@ -245,7 +246,7 @@ export function PersonaEditor({
             )}
             Save persona
           </Button>
-        </div>
+        </fieldset>
       )}
     </section>
   );

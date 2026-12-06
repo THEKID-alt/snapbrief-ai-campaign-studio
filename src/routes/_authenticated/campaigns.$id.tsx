@@ -37,6 +37,7 @@ import {
 } from "@/lib/campaigns.functions";
 import { countSectionAssets, getMissingSections } from "@/lib/channels/registry";
 import { getProviderStatus } from "@/lib/director.functions";
+import { clearSubmittedDraft } from "@/lib/draft-save";
 import {
   campaignToMarkdown,
   copyToClipboard,
@@ -75,6 +76,8 @@ export const Route = createFileRoute("/_authenticated/campaigns/$id")({
       { property: "og:title", content: "SnapBrief campaign workspace" },
       { property: "og:description", content: "Edit and export your generated marketing campaign." },
       { name: "robots", content: "noindex" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: CampaignWorkspace,
@@ -109,6 +112,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   const [active, setActive] = useState<SectionType>("strategy");
   const [drafts, setDrafts] = useState<Partial<Record<SectionType, unknown>>>({});
   const [creativeBibleDirty, setCreativeBibleDirty] = useState(false);
+  const [sectionImproving, setSectionImproving] = useState(false);
   const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<{
     action: string;
@@ -144,7 +148,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
     mutationFn: (args: { sectionType: SectionType; content: unknown }) =>
       saveSection({ data: { campaignId: id, ...args } }),
     onSuccess: async (_result, args) => {
-      setDrafts((prev) => ({ ...prev, [args.sectionType]: undefined }));
+      setDrafts((prev) => ({ ...prev, [args.sectionType]: clearSubmittedDraft(prev[args.sectionType], args.content) }));
       await queryClient.invalidateQueries({ queryKey: ["campaign", id] });
       await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       toast.success(`${SECTION_LABELS[args.sectionType]} saved`);
@@ -158,7 +162,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
         const content = drafts[sectionType];
         if (content !== undefined) {
           await saveSection({ data: { campaignId: id, sectionType, content } });
-          setDrafts((prev) => ({ ...prev, [sectionType]: undefined }));
+          setDrafts((prev) => ({ ...prev, [sectionType]: clearSubmittedDraft(prev[sectionType], content) }));
         }
       }
     },
@@ -299,6 +303,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   });
 
   const anyBusy =
+    sectionImproving ||
     generateAllMutation.isPending ||
     generateMissingMutation.isPending ||
     saveMutation.isPending ||
@@ -620,7 +625,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                   const tabDirty = drafts[type] !== undefined;
                   const isMissing = !sectionByType.has(type);
                   return (
-                    <TabsTrigger key={type} value={type}>
+                    <TabsTrigger key={type} value={type} disabled={anyBusy}>
                       {SECTION_LABELS[type]}
                       {assetCount !== null && (
                         <span className="ml-1.5 text-xs text-muted-foreground">({assetCount})</span>
@@ -721,15 +726,18 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
 
             {activeSection && (
               <SectionImprove
+                key={active}
                 campaignId={id}
                 section={active}
                 isDirty={isDirty}
                 onApplied={() => setDrafts((prev) => ({ ...prev, [active]: undefined }))}
                 aiConfigured={aiConfigured}
+                externalBusy={anyBusy && !sectionImproving}
+                onBusyChange={setSectionImproving}
               />
             )}
 
-            <div className="mt-6">
+            <fieldset disabled={generateAllMutation.isPending || regenerateMutation.isPending || regenerateAssetMutation.isPending || sectionImproving} className="mt-6 min-w-0">
               {activeContent ? (
                 <SectionEditor
                   section={active}
@@ -797,7 +805,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
                   </div>
                 </div>
               )}
-            </div>
+            </fieldset>
           </>
         )}
 

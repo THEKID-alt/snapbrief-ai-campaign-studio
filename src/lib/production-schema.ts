@@ -205,7 +205,8 @@ export function validateVariationSet<
   const seenHooks = new Set<string>();
 
   for (let i = 0; i < items.length; i += 1) {
-    const item = items[i]!;
+    const item = items[i];
+    if (!item) return { ok: false, error: `Variation ${i + 1} is missing.` };
     const missing = validateVariationFields(item);
     if (missing.length > 0) {
       return {

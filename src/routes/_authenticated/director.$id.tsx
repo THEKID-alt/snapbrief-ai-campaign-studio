@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { getProviderStatus } from "@/lib/director.functions";
+import { reconcileSavedDraft } from "@/lib/draft-save";
 import {
   getLabState,
   regeneratePlanSection,
@@ -61,6 +62,8 @@ export const Route = createFileRoute("/_authenticated/director/$id")({
           "A real production plan for your commercial: storyboard, shot list, camera, lighting and sound.",
       },
       { name: "robots", content: "noindex" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DirectorPage,
@@ -84,6 +87,10 @@ const TEXT_FIELDS: Array<{ key: PlanTextField; label: string; rows?: number }> =
 
 function DirectorPage() {
   const { id } = Route.useParams();
+  return <DirectorEditor key={id} id={id} />;
+}
+
+function DirectorEditor({ id }: { id: string }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -171,8 +178,10 @@ function DirectorPage() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: () => savePlan({ data: { id, plan } }),
-    onSuccess: async () => {
+    mutationFn: (submitted: ProductionPlan) => savePlan({ data: { id, plan: submitted } }),
+    onSuccess: async (saved, submitted) => {
+      lastSynced.current = JSON.stringify(saved);
+      setDraft((prev) => reconcileSavedDraft(prev, submitted, saved));
       await queryClient.invalidateQueries({ queryKey: ["lab", id] });
       toast.success("Plan saved");
     },
@@ -295,8 +304,12 @@ function DirectorPage() {
 
         <div className="flex flex-wrap gap-2">
           <Button
-            onClick={() => generateMutation.mutate()}
-            disabled={!textConfigured || generateMutation.isPending}
+            onClick={() => {
+              if (dirty && !window.confirm("Rebuild the plan and discard unsaved plan edits?")) return;
+              if (dirty) setDraft(serverPlan);
+              generateMutation.mutate();
+            }}
+            disabled={!textConfigured || generateMutation.isPending || regenerateMutation.isPending || saveMutation.isPending}
           >
             {generateMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
@@ -307,8 +320,8 @@ function DirectorPage() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => saveMutation.mutate()}
-            disabled={!plan || !dirty || saveMutation.isPending}
+            onClick={() => { if (plan) saveMutation.mutate(plan); }}
+            disabled={!plan || !dirty || saveMutation.isPending || generateMutation.isPending || regenerateMutation.isPending}
           >
             {saveMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
@@ -346,7 +359,7 @@ function DirectorPage() {
           </p>
         </div>
       ) : (
-        <>
+        <fieldset disabled={generateMutation.isPending || regenerateMutation.isPending} className="min-w-0">
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <Badge variant="secondary">
               {plan.durationSeconds}s · {plan.aspectRatio}
@@ -358,8 +371,10 @@ function DirectorPage() {
                 key={part}
                 size="sm"
                 variant="outline"
-                disabled={!textConfigured || regenerateMutation.isPending}
+                disabled={!textConfigured || regenerateMutation.isPending || generateMutation.isPending || saveMutation.isPending}
                 onClick={() => {
+                  if (dirty && !window.confirm("Regenerate this part and discard unsaved plan edits?")) return;
+                  if (dirty) setDraft(serverPlan);
                   setBusyPart(part);
                   regenerateMutation.mutate(part);
                 }}
@@ -378,7 +393,7 @@ function DirectorPage() {
             <h2 className="text-lg font-semibold">Plan</h2>
             {TEXT_FIELDS.map((field) => (
               <PlanTextFieldEditor
-                key={field.key}
+                key={`${id}-${field.key}`}
                 campaignId={id}
                 field={field.key}
                 label={field.label}
@@ -507,7 +522,7 @@ function DirectorPage() {
               </p>
             </section>
           )}
-        </>
+        </fieldset>
       )}
 
       <div className="mt-6">

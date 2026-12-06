@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 import { getProviderStatus } from "@/lib/director.functions";
 import { copyToClipboard } from "@/lib/export";
+import { clearSubmittedDraft } from "@/lib/draft-save";
 import {
   getPlatformState,
   runPlatformAdaptations,
@@ -43,7 +44,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/platforms/$id")({
@@ -69,6 +70,10 @@ export const Route = createFileRoute("/_authenticated/platforms/$id")({
 
 function PlatformsPage() {
   const { id } = Route.useParams();
+  return <PlatformsEditor key={id} id={id} />;
+}
+
+function PlatformsEditor({ id }: { id: string }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const fetch = useServerFn(getPlatformState);
@@ -80,6 +85,8 @@ function PlatformsPage() {
   const [selected, setSelected] = useState<PlatformId[]>(["instagram", "email"]);
   const [drafts, setDrafts] = useState<Partial<Record<PlatformId, PlatformAdaptation>>>({});
   const [hashtagInputs, setHashtagInputs] = useState<Partial<Record<PlatformId, string>>>({});
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
 
   useEffect(() => {
     setDrafts({});
@@ -126,11 +133,12 @@ function PlatformsPage() {
           return next;
         });
       } else if (typeof action !== "string") {
+        if (clearSubmittedDraft(draftsRef.current[action.platform], action) === undefined) {
+          setHashtagInputs((prev) => ({ ...prev, [action.platform]: undefined }));
+        }
         setDrafts((prev) => {
-          if (JSON.stringify(prev[action.platform]) !== JSON.stringify(action)) return prev;
-          return { ...prev, [action.platform]: undefined };
+          return { ...prev, [action.platform]: clearSubmittedDraft(prev[action.platform], action) };
         });
-        setHashtagInputs((prev) => ({ ...prev, [action.platform]: undefined }));
       }
       await client.invalidateQueries({ queryKey: ["platforms", id] });
       toast.success("Campaign updated");
@@ -197,6 +205,7 @@ function PlatformsPage() {
                 {PLATFORMS.map((p) => (
                   <Button
                     key={p}
+                    disabled={mutation.isPending || improveMutation.isPending}
                     variant={selected.includes(p) ? "secondary" : "outline"}
                     aria-pressed={selected.includes(p)}
                     onClick={() =>
@@ -210,7 +219,7 @@ function PlatformsPage() {
                 ))}
               </div>
               <Button
-                disabled={!configured || selected.length === 0 || mutation.isPending}
+                disabled={!configured || selected.length === 0 || mutation.isPending || improveMutation.isPending}
                 onClick={() => {
                   const existing = selected.filter((p) =>
                     query.data.adaptations.some((item) => item.platform === p),
@@ -243,7 +252,7 @@ function PlatformsPage() {
                 const supportsHashtags = PLATFORM_SUPPORTS_HASHTAGS[item.platform];
                 const hashtagValue = hashtagInputs[item.platform] ?? draft.hashtags.join(" ");
                 return (
-                  <div key={item.platform} className="space-y-3 border-t border-border py-5">
+                  <fieldset key={item.platform} disabled={(mutation.isPending && mutation.variables === "adapt") || improveMutation.isPending} className="min-w-0 space-y-3 border-t border-border py-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold">{PLATFORM_LABELS[item.platform]}</h3>
@@ -381,7 +390,7 @@ function PlatformsPage() {
                     )}
                     <div className="flex flex-wrap gap-2">
                       <Button
-                        disabled={!dirty || bodyMissing || mutation.isPending}
+                        disabled={!dirty || bodyMissing || mutation.isPending || improveMutation.isPending}
                         onClick={() => {
                           if (bodyMissing) {
                             toast.error(
@@ -416,7 +425,7 @@ function PlatformsPage() {
                         Make it better
                       </Button>
                     </div>
-                  </div>
+                  </fieldset>
                 );
               })}
             </section>
