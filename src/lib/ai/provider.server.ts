@@ -21,7 +21,7 @@ export type AiProvider = {
 };
 
 export type AiErrorCode =
-  "no_provider" | "rate_limited" | "payment_required" | "network" | "malformed" | "provider_error";
+  "no_provider" | "rate_limited" | "payment_required" | "network" | "malformed" | "provider_error" | "timeout";
 
 export class AiError extends Error {
   code: AiErrorCode;

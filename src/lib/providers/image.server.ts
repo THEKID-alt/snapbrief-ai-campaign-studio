@@ -17,9 +17,60 @@ export type GeneratedImage = {
 
 const ENDPOINT = "https://ai.gateway.lovable.dev/v1/images/generations";
 
+/** Default timeout for image generation requests (ms). */
+const IMAGE_TIMEOUT_MS = 120_000;
+
+/** Maximum retries for transient errors. */
+const IMAGE_MAX_RETRIES = 2;
+
+/** Base delay for exponential backoff (ms). */
+const IMAGE_BASE_RETRY_DELAY_MS = 2_000;
+
 function env(name: string): string | undefined {
   const value = process.env[name];
   return value && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+async function fetchJsonWithRetry(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  timeoutMs: number,
+  retries: number,
+): Promise<Response> {
+  let lastError: Error | undefined;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      return response;
+    } catch (error) {
+      clearTimeout(timeoutId);
+      lastError = error instanceof Error ? error : new Error(String(error));
+
+      if (lastError.name === "AbortError") {
+        throw new AiError("timeout", `Image request timed out after ${timeoutMs}ms.`);
+      }
+
+      if (attempt === retries) {
+        throw new AiError("network", `Could not reach the image service after ${retries + 1} attempts: ${lastError.message}`);
+      }
+
+      const delay = IMAGE_BASE_RETRY_DELAY_MS * Math.pow(2, attempt);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+
+  throw lastError ?? new AiError("network", "Could not reach the image service.");
 }
 
 export function imageProviderConfigured(): boolean {
@@ -53,20 +104,17 @@ export async function generateImage(args: {
     });
   }
 
-  let response: Response;
-  try {
-    response = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "user", content: content.length > 1 ? content : instruction }],
-        modalities: ["image", "text"],
-      }),
-    });
-  } catch (error) {
-    throw new AiError("network", `Could not reach the image service: ${String(error)}`);
-  }
+  const response = await fetchJsonWithRetry(
+    ENDPOINT,
+    { Authorization: `Bearer ${key}` },
+    {
+      model,
+      messages: [{ role: "user", content: content.length > 1 ? content : instruction }],
+      modalities: ["image", "text"],
+    },
+    IMAGE_TIMEOUT_MS,
+    IMAGE_MAX_RETRIES,
+  );
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");

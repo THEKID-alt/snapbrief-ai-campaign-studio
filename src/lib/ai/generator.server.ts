@@ -8,10 +8,12 @@ import {
   type SectionType,
   type SocialPost,
 } from "../campaign-schema";
-import { demoSection } from "./demo.server";
+import { demoSection, DEMO_TAG } from "./demo.server";
 import { sectionPrompt, singleAssetPrompt, SYSTEM_PROMPT } from "./prompts.server";
 import { AiError, type AiProvider } from "./provider.server";
 import { resolveTextProvider } from "./gemini.server";
+
+export { demoSection, DEMO_TAG } from "./demo.server";
 
 export type GeneratedSection = {
   sectionType: SectionType;

@@ -34,12 +34,21 @@ export type TextProvider = {
 
 const GATEWAY_CHAT = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
+/** Default timeout for AI provider requests (ms). */
+const DEFAULT_TIMEOUT_MS = 60_000;
+
+/** Maximum retries for transient errors. */
+const MAX_RETRIES = 2;
+
+/** Base delay for exponential backoff (ms). */
+const BASE_RETRY_DELAY_MS = 1_000;
+
 function env(name: string): string | undefined {
   const value = process.env[name];
   return value && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-function extractJson(raw: string): unknown {
+export function extractJson(raw: string): unknown {
   const trimmed = raw
     .trim()
     .replace(/^```(?:json)?/i, "")
@@ -80,20 +89,52 @@ export function assertGatewayOk(status: number, detail: string): void {
   throw new AiError("provider_error", `AI provider error (${status}). ${detail.slice(0, 300)}`);
 }
 
-async function postJson(
+/**
+ * Fetches JSON with timeout and retry logic for transient errors.
+ */
+async function fetchJsonWithRetry(
   url: string,
   headers: Record<string, string>,
   body: unknown,
+  timeoutMs: number,
+  retries: number,
 ): Promise<Response> {
-  try {
-    return await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body),
-    });
-  } catch (error) {
-    throw new AiError("network", `Could not reach the AI service: ${String(error)}`);
+  let lastError: Error | undefined;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      return response;
+    } catch (error) {
+      clearTimeout(timeoutId);
+      lastError = error instanceof Error ? error : new Error(String(error));
+
+      // Don't retry on abort (timeout) or non-network errors
+      if (lastError.name === "AbortError") {
+        throw new AiError("timeout", `AI request timed out after ${timeoutMs}ms.`);
+      }
+
+      // If this is the last attempt, throw
+      if (attempt === retries) {
+        throw new AiError("network", `Could not reach the AI service after ${retries + 1} attempts: ${lastError.message}`);
+      }
+
+      // Exponential backoff before retry
+      const delay = BASE_RETRY_DELAY_MS * Math.pow(2, attempt);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
   }
+
+  throw lastError ?? new AiError("network", "Could not reach the AI service.");
 }
 
 function directProvider(apiKey: string, model: string): TextProvider {
@@ -102,7 +143,7 @@ function directProvider(apiKey: string, model: string): TextProvider {
     for (const image of images ?? []) {
       parts.push({ inline_data: { mime_type: image.mimeType, data: image.base64 } });
     }
-    const response = await postJson(
+    const response = await fetchJsonWithRetry(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {},
       {
@@ -113,6 +154,8 @@ function directProvider(apiKey: string, model: string): TextProvider {
           ...(json ? { responseMimeType: "application/json" } : {}),
         },
       },
+      DEFAULT_TIMEOUT_MS,
+      MAX_RETRIES,
     );
     if (!response.ok) assertGatewayOk(response.status, await response.text().catch(() => ""));
     const payload = (await response.json().catch(() => null)) as {
@@ -141,7 +184,7 @@ function gatewayProvider(apiKey: string, model: string): TextProvider {
         image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
       });
     }
-    const response = await postJson(
+    const response = await fetchJsonWithRetry(
       GATEWAY_CHAT,
       { "Lovable-API-Key": apiKey },
       {
@@ -153,6 +196,8 @@ function gatewayProvider(apiKey: string, model: string): TextProvider {
           { role: "user", content: images?.length ? content : prompt },
         ],
       },
+      DEFAULT_TIMEOUT_MS,
+      MAX_RETRIES,
     );
     if (!response.ok) assertGatewayOk(response.status, await response.text().catch(() => ""));
     const payload = (await response.json().catch(() => null)) as {
