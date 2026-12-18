@@ -11,7 +11,7 @@
  * never requested and never returned.
  */
 
-import type { z } from "zod";
+import { z } from "zod";
 
 import {
   anglesSchema,
@@ -341,31 +341,62 @@ export async function improveSection(
 }
 
 /* Hook Lab — many short hooks for one channel */
+const hooksResponseSchema = z.object({
+  hooks: z.array(
+    z.object({
+      hook: z.string().min(1).max(200),
+      why: z.string().optional(),
+      style: z.string().optional(),
+    }),
+  ).min(1),
+});
+
 export async function generateHooks(
   ctx: DirectorContext,
   args: { channel: string; count: number },
 ): Promise<Array<{ hook: string; why: string; style: string }>> {
   const provider = requireTextProvider();
-  const raw = await provider.completeJson({
-    system: DIRECTOR_SYSTEM,
-    temperature: 0.95,
-    prompt: [
-      `Write ${args.count} scroll-stopping opening hooks for ${args.channel}.`,
-      "Each must be under 15 words, use a different psychological mechanism, and be usable verbatim.",
-      "",
-      contextBlock(ctx),
-      "",
-      `Return JSON: {"hooks":[{"hook":string,"why":string,"style":string}]}`,
-    ].join("\n"),
-  });
-  const parsed = (raw as { hooks?: Array<{ hook?: string; why?: string; style?: string }> } | null)
-    ?.hooks;
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new AiError("malformed", "The AI did not return any hooks.");
+  let lastIssue = "";
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const raw = await provider.completeJson({
+      system: DIRECTOR_SYSTEM,
+      temperature: 0.95,
+      prompt:
+        attempt === 0
+          ? [
+              `Write ${args.count} scroll-stopping opening hooks for ${args.channel}.`,
+              "Each must be under 15 words, use a different psychological mechanism, and be usable verbatim.",
+              "",
+              contextBlock(ctx),
+              "",
+              `Return JSON: {"hooks":[{"hook":string,"why":string,"style":string}]}`,
+            ].join("\n")
+          : [
+              `Write ${args.count} scroll-stopping opening hooks for ${args.channel}.`,
+              "Each must be under 15 words, use a different psychological mechanism, and be usable verbatim.",
+              "",
+              contextBlock(ctx),
+              "",
+              `Your previous answer did not match the required JSON shape (${lastIssue}). Return corrected JSON only.`,
+              `Return JSON: {"hooks":[{"hook":string,"why":string,"style":string}]}`,
+            ].join("\n"),
+    });
+    const parsed = hooksResponseSchema.safeParse(raw);
+    if (parsed.success) {
+      return parsed.data.hooks.map((h) => ({
+        hook: h.hook.trim(),
+        why: h.why ?? "",
+        style: h.style ?? "",
+      }));
+    }
+    lastIssue = parsed.error.issues
+      .slice(0, 4)
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join("; ");
   }
-  return parsed
-    .filter((h) => typeof h.hook === "string" && h.hook.trim())
-    .map((h) => ({ hook: h.hook!.trim(), why: h.why ?? "", style: h.style ?? "" }));
+
+  throw new AiError("malformed", "The AI did not return valid hooks after retry.");
 }
 
 /* Derive a brand kit from a website/description (Brand Kit assistant) */

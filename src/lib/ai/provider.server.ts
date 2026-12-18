@@ -35,26 +35,7 @@ export class AiError extends Error {
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const DEFAULT_MODEL = "google/gemini-3.5-flash";
 
-function extractJson(raw: string): unknown {
-  const trimmed = raw
-    .trim()
-    .replace(/^```(?:json)?/i, "")
-    .replace(/```$/, "");
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    const start = trimmed.indexOf("{");
-    const end = trimmed.lastIndexOf("}");
-    if (start !== -1 && end > start) {
-      try {
-        return JSON.parse(trimmed.slice(start, end + 1));
-      } catch {
-        /* fall through */
-      }
-    }
-    throw new AiError("malformed", "The AI response could not be parsed as JSON.");
-  }
-}
+import { extractJson } from "./gemini.server";
 
 function createLovableGatewayProvider(apiKey: string, model = DEFAULT_MODEL): AiProvider {
   return {

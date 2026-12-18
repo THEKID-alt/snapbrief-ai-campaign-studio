@@ -43,8 +43,21 @@ test("extractJson throws on invalid JSON", () => {
   assert.throws(() => extractJson(""), /could not be parsed as JSON/);
 });
 
+
+
+test("extractJson handles JSON with leading whitespace and newlines", () => {
+  const withWhitespace = '\n\n  {"key": "value"}  \n';
+  const result = extractJson(withWhitespace);
+  assert.deepEqual(result, { key: "value" });
+});
+
 test("AiError codes are exhaustive and match expected values", () => {
   const expectedCodes: AiErrorCode[] = ["no_provider", "rate_limited", "payment_required", "network", "malformed", "provider_error"];
   const error = new AiError("rate_limited", "test");
   assert.ok(expectedCodes.includes(error.code));
+});
+
+test("AiError includes timeout code", () => {
+  const error = new AiError("timeout", "request timed out");
+  assert.equal(error.code, "timeout");
 });

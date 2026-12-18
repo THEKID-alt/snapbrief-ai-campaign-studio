@@ -91,6 +91,7 @@ export function assertGatewayOk(status: number, detail: string): void {
 
 /**
  * Fetches JSON with timeout and retry logic for transient errors.
+ * Retries on network errors, 429 (rate limited), and 503 (service unavailable).
  */
 async function fetchJsonWithRetry(
   url: string,
@@ -100,6 +101,7 @@ async function fetchJsonWithRetry(
   retries: number,
 ): Promise<Response> {
   let lastError: Error | undefined;
+  let lastResponse: Response | null = null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     const controller = new AbortController();
@@ -113,6 +115,27 @@ async function fetchJsonWithRetry(
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
+
+      // Retry on rate limit (429) or service unavailable (503)
+      if (response.status === 429 || response.status === 503) {
+        lastResponse = response;
+        const detail = await response.text().catch(() => "");
+        lastError = new AiError(
+          response.status === 429 ? "rate_limited" : "provider_error",
+          `AI provider returned ${response.status}: ${detail.slice(0, 300)}`,
+        );
+
+        // If this is the last attempt, throw
+        if (attempt === retries) {
+          throw lastError;
+        }
+
+        // Exponential backoff before retry
+        const delay = BASE_RETRY_DELAY_MS * Math.pow(2, attempt);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+
       return response;
     } catch (error) {
       clearTimeout(timeoutId);
