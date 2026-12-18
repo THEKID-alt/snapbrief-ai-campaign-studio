@@ -67,6 +67,74 @@ export const Route = createFileRoute("/_authenticated/campaigns/new")({
 
 const STEPS = ["Product", "Objective", "Audience", "Style", "Review"] as const;
 
+type StepIndex = 0 | 1 | 2 | 3 | 4;
+
+type FieldMeta = {
+  label: string;
+  stepIndex: StepIndex;
+  errorKey?: string | undefined;
+};
+
+const FIELD_META: Record<string, FieldMeta> = {
+  name: { label: "Campaign name", stepIndex: 4, errorKey: "campaignName" },
+  "product.name": { label: "Product or service name", stepIndex: 0, errorKey: "productName" },
+  "product.brandName": { label: "Brand name", stepIndex: 0 },
+  "product.description": { label: "What is it?", stepIndex: 0, errorKey: "description" },
+  "product.category": { label: "Category", stepIndex: 0 },
+  "product.price": { label: "Price", stepIndex: 0 },
+  "product.benefits": { label: "Main benefits", stepIndex: 0, errorKey: "benefits" },
+  "product.features": { label: "Key features", stepIndex: 0 },
+  "product.targetAudience": { label: "Who is it for?", stepIndex: 0, errorKey: "targetAudience" },
+  "product.brandTone": { label: "Brand tone", stepIndex: 3 },
+  "product.sellingPoint": { label: "Main selling point", stepIndex: 0 },
+  "product.cta": { label: "Preferred call to action", stepIndex: 3 },
+  "objective.primary": { label: "Campaign objective", stepIndex: 1, errorKey: "objective" },
+  "objective.custom": { label: "Anything else about the goal?", stepIndex: 1 },
+  "audience.ageRange": { label: "Age range", stepIndex: 2 },
+  "audience.location": { label: "Location", stepIndex: 2 },
+  "audience.interests": { label: "Interests", stepIndex: 2 },
+  "audience.painPoints": { label: "Pain points", stepIndex: 2 },
+  "audience.desiredOutcome": { label: "Desired outcome", stepIndex: 2 },
+  "style.preset": { label: "Visual and copy style", stepIndex: 3, errorKey: "style" },
+  "style.custom": { label: "Style notes", stepIndex: 3 },
+};
+
+type ReviewValidationIssue = {
+  path: string;
+  label: string;
+  message: string;
+  stepIndex: StepIndex;
+  stepLabel: (typeof STEPS)[number];
+  errorKey?: string | undefined;
+};
+
+function getReviewValidationIssues(targetBrief: CampaignBrief): ReviewValidationIssue[] {
+  const name = targetBrief.name.trim() || targetBrief.product.name.trim();
+  const parsed = campaignBriefSchema.safeParse({ ...targetBrief, name });
+  if (parsed.success) return [];
+
+  const seen = new Set<string>();
+  const issues: ReviewValidationIssue[] = [];
+  for (const issue of parsed.error.issues) {
+    const path = issue.path.map(String).join(".");
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const meta: FieldMeta = FIELD_META[path] ?? {
+      label: path || "Campaign details",
+      stepIndex: 0,
+    };
+    issues.push({
+      path,
+      label: meta.label,
+      message: issue.message,
+      stepIndex: meta.stepIndex,
+      stepLabel: STEPS[meta.stepIndex],
+      errorKey: meta.errorKey,
+    });
+  }
+  return issues;
+}
+
 function NewCampaign() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -80,7 +148,10 @@ function NewCampaign() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [attachedPaths, setAttachedPaths] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showReviewIssues, setShowReviewIssues] = useState(false);
   const allowLeaveRef = useRef(false);
+
+  const reviewIssues = showReviewIssues ? getReviewValidationIssues(brief) : [];
 
   const hasUnsavedInput =
     brief.name.trim().length > 0 ||
@@ -147,13 +218,42 @@ function NewCampaign() {
     return Object.keys(next).length === 0;
   };
 
+  const jumpToIssueStep = (targetStep: number) => {
+    if (targetStep === 4) {
+      const nameIssue = reviewIssues.find((issue) => issue.path === "name");
+      if (nameIssue) {
+        setErrors((prev) => ({ ...prev, campaignName: nameIssue.message }));
+      }
+      document.getElementById("campaign-name")?.focus();
+      return;
+    }
+    const stepErrors: Record<string, string> = {};
+    for (const issue of reviewIssues) {
+      if (issue.stepIndex === targetStep && issue.errorKey) {
+        stepErrors[issue.errorKey] = issue.message;
+      }
+    }
+    setErrors(stepErrors);
+    setStep(targetStep);
+  };
+
   const persistDraftCampaign = async (): Promise<string | null> => {
     const name = brief.name.trim() || brief.product.name.trim();
     const parsed = campaignBriefSchema.safeParse({ ...brief, name });
     if (!parsed.success) {
-      toast.error("Some details are missing", { description: parsed.error.issues[0]?.message });
+      const issues = getReviewValidationIssues(brief);
+      setShowReviewIssues(true);
+      const nameIssue = issues.find((issue) => issue.path === "name");
+      if (nameIssue) {
+        setErrors((prev) => ({ ...prev, campaignName: nameIssue.message }));
+      }
+      toast.error("Some details are missing", {
+        description: issues.map((issue) => `${issue.label}: ${issue.message}`).join(" • "),
+      });
       return null;
     }
+    setShowReviewIssues(false);
+    setErrors({});
     let id = createdId;
     if (id) {
       await updateBrief({ data: { id, brief: parsed.data } });
@@ -458,6 +558,7 @@ function NewCampaign() {
                 id="campaign-name"
                 value={brief.name}
                 onChange={(value) => setBrief((prev) => ({ ...prev, name: value }))}
+                error={errors["campaignName"]}
                 placeholder={brief.product.name}
                 hint="Leave blank to use the product name."
               />
@@ -470,6 +571,51 @@ function NewCampaign() {
                 <Summary label="Audience" value={brief.product.targetAudience} />
                 <Summary label="Images" value={`${images.length} uploaded`} />
               </dl>
+              {reviewIssues.length > 0 && (
+                <div
+                  role="alert"
+                  className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">
+                        Some details are missing ({reviewIssues.length}{" "}
+                        {reviewIssues.length === 1 ? "field" : "fields"})
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Fix these fields before saving or generating your campaign.
+                      </p>
+                    </div>
+                  </div>
+                  <ul className="space-y-2">
+                    {reviewIssues.map((issue) => (
+                      <li
+                        key={issue.path}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-background/80 px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground">
+                            {issue.label}{" "}
+                            <span className="text-xs font-normal text-muted-foreground">
+                              (Step {issue.stepIndex + 1}: {issue.stepLabel})
+                            </span>
+                          </p>
+                          <p className="text-xs text-destructive">{issue.message}</p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => jumpToIssueStep(issue.stepIndex)}
+                        >
+                          {issue.stepIndex === 4 ? "Focus field" : `Go to ${issue.stepLabel}`}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {providerQuery.isSuccess && !aiConfigured && (
                 <div
                   role="status"
