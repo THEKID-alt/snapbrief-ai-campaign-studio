@@ -36,8 +36,15 @@ export type TextProvider = {
 
 const GATEWAY_CHAT = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
-/** Default timeout for AI provider requests (ms). */
-const DEFAULT_TIMEOUT_MS = 60_000;
+/** Default timeout for AI provider requests (ms). Override with SNAPBRIEF_AI_TIMEOUT_MS. */
+export const DEFAULT_TIMEOUT_MS = (() => {
+  const envValue = process.env["SNAPBRIEF_AI_TIMEOUT_MS"];
+  if (envValue) {
+    const parsed = parseInt(envValue, 10);
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return 120_000;
+})();
 
 /** Maximum retries for transient errors. */
 export const MAX_RETRIES = 2;
