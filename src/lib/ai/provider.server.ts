@@ -35,7 +35,7 @@ export class AiError extends Error {
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const DEFAULT_MODEL = "google/gemini-3.5-flash";
 
-import { extractJson } from "./gemini.server";
+import { extractJson } from "./json";
 
 function createLovableGatewayProvider(apiKey: string, model = DEFAULT_MODEL): AiProvider {
   return {
