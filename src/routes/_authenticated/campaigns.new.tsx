@@ -14,6 +14,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import {
+  getReviewValidationIssues,
+  STEPS,
+  type ReviewValidationIssue,
+} from "@/lib/campaign-review";
+import {
   campaignBriefSchema,
   emptyBrief,
   OBJECTIVES,
@@ -65,8 +70,6 @@ export const Route = createFileRoute("/_authenticated/campaigns/new")({
   component: NewCampaign,
 });
 
-const STEPS = ["Product", "Objective", "Audience", "Style", "Review"] as const;
-
 function NewCampaign() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -80,7 +83,10 @@ function NewCampaign() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [attachedPaths, setAttachedPaths] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showReviewIssues, setShowReviewIssues] = useState(false);
   const allowLeaveRef = useRef(false);
+
+  const reviewIssues = showReviewIssues ? getReviewValidationIssues(brief) : [];
 
   const hasUnsavedInput =
     brief.name.trim().length > 0 ||
@@ -143,17 +149,51 @@ function NewCampaign() {
     }
     if (step === 1 && !brief.objective.primary) next["objective"] = "Pick an objective";
     if (step === 3 && !brief.style.preset) next["style"] = "Pick a style";
+    for (const issue of getReviewValidationIssues(brief)) {
+      if (issue.stepIndex === step && !next[issue.errorKey]) {
+        next[issue.errorKey] = issue.message;
+      }
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
+  };
+
+  const jumpToIssueStep = (targetStep: number) => {
+    if (targetStep === 4) {
+      const nameIssue = reviewIssues.find((issue) => issue.path === "name");
+      if (nameIssue) {
+        setErrors((prev) => ({ ...prev, campaignName: nameIssue.message }));
+      }
+      document.getElementById("campaign-name")?.focus();
+      return;
+    }
+    const stepErrors: Record<string, string> = {};
+    for (const issue of reviewIssues) {
+      if (issue.stepIndex === targetStep && issue.errorKey) {
+        stepErrors[issue.errorKey] = issue.message;
+      }
+    }
+    setErrors(stepErrors);
+    setStep(targetStep);
   };
 
   const persistDraftCampaign = async (): Promise<string | null> => {
     const name = brief.name.trim() || brief.product.name.trim();
     const parsed = campaignBriefSchema.safeParse({ ...brief, name });
     if (!parsed.success) {
-      toast.error("Some details are missing", { description: parsed.error.issues[0]?.message });
+      const issues = getReviewValidationIssues(brief);
+      setShowReviewIssues(true);
+      const nameIssue = issues.find((issue) => issue.path === "name");
+      if (nameIssue) {
+        setErrors((prev) => ({ ...prev, campaignName: nameIssue.message }));
+      }
+      toast.error("Some details are missing", {
+        description: issues.map((issue) => `${issue.label}: ${issue.message}`).join(" • "),
+      });
       return null;
     }
+    setShowReviewIssues(false);
+    setErrors({});
     let id = createdId;
     if (id) {
       await updateBrief({ data: { id, brief: parsed.data } });
@@ -256,79 +296,111 @@ function NewCampaign() {
           {step === 0 && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
-                  label="Product or service name"
-                  id="product-name"
+                <div className="space-y-1">
+                  <TextField
+                    label="Product or service name"
+                    id="product-name"
+                    required
+                    value={brief.product.name}
+                    onChange={setProduct("name")}
+                    error={errors["productName"]}
+                    placeholder="Aurora Sleep Tea"
+                  />
+                  <CharCount value={brief.product.name} max={120} />
+                </div>
+                <div className="space-y-1">
+                  <TextField
+                    label="Brand name"
+                    id="brand-name"
+                    value={brief.product.brandName}
+                    onChange={setProduct("brandName")}
+                    error={errors["brandName"]}
+                    placeholder="Aurora Botanicals"
+                    hint="Prefilled from your Brand Kit when available."
+                  />
+                  <CharCount value={brief.product.brandName} max={120} />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <TextAreaField
+                  label="What is it?"
+                  id="product-description"
                   required
-                  value={brief.product.name}
-                  onChange={setProduct("name")}
-                  error={errors["productName"]}
-                  placeholder="Aurora Sleep Tea"
+                  rows={5}
+                  value={brief.product.description}
+                  onChange={setProduct("description")}
+                  error={errors["description"]}
+                  hint="The more specific you are, the better the campaign."
                 />
-                <TextField
-                  label="Brand name"
-                  id="brand-name"
-                  value={brief.product.brandName}
-                  onChange={setProduct("brandName")}
-                  placeholder="Aurora Botanicals"
-                  hint="Prefilled from your Brand Kit when available."
-                />
+                <CharCount value={brief.product.description} max={4000} />
               </div>
-              <TextAreaField
-                label="What is it?"
-                id="product-description"
-                required
-                rows={5}
-                value={brief.product.description}
-                onChange={setProduct("description")}
-                error={errors["description"]}
-                hint="The more specific you are, the better the campaign."
-              />
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
-                  label="Category"
-                  id="category"
-                  value={brief.product.category}
-                  onChange={setProduct("category")}
-                />
-                <TextField
-                  label="Price"
-                  id="price"
-                  value={brief.product.price}
-                  onChange={setProduct("price")}
-                />
+                <div className="space-y-1">
+                  <TextField
+                    label="Category"
+                    id="category"
+                    value={brief.product.category}
+                    onChange={setProduct("category")}
+                    error={errors["category"]}
+                  />
+                  <CharCount value={brief.product.category} max={120} />
+                </div>
+                <div className="space-y-1">
+                  <TextField
+                    label="Price"
+                    id="price"
+                    value={brief.product.price}
+                    onChange={setProduct("price")}
+                    error={errors["price"]}
+                  />
+                  <CharCount value={brief.product.price} max={60} />
+                </div>
               </div>
-              <TextAreaField
-                label="Main benefits"
-                id="benefits"
-                required
-                rows={3}
-                value={brief.product.benefits}
-                onChange={setProduct("benefits")}
-                error={errors["benefits"]}
-              />
-              <TextAreaField
-                label="Key features"
-                id="features"
-                rows={3}
-                value={brief.product.features}
-                onChange={setProduct("features")}
-              />
-              <TextField
-                label="Main selling point"
-                id="selling-point"
-                value={brief.product.sellingPoint}
-                onChange={setProduct("sellingPoint")}
-                placeholder="Organic chamomile & tart cherry blend with zero melatonin grogginess"
-              />
-              <TextField
-                label="Who is it for?"
-                id="target-audience"
-                required
-                value={brief.product.targetAudience}
-                onChange={setProduct("targetAudience")}
-                error={errors["targetAudience"]}
-              />
+              <div className="space-y-1">
+                <TextAreaField
+                  label="Main benefits"
+                  id="benefits"
+                  required
+                  rows={3}
+                  value={brief.product.benefits}
+                  onChange={setProduct("benefits")}
+                  error={errors["benefits"]}
+                />
+                <CharCount value={brief.product.benefits} max={2000} />
+              </div>
+              <div className="space-y-1">
+                <TextAreaField
+                  label="Key features"
+                  id="features"
+                  rows={3}
+                  value={brief.product.features}
+                  onChange={setProduct("features")}
+                  error={errors["features"]}
+                />
+                <CharCount value={brief.product.features} max={2000} />
+              </div>
+              <div className="space-y-1">
+                <TextField
+                  label="Main selling point"
+                  id="selling-point"
+                  value={brief.product.sellingPoint}
+                  onChange={setProduct("sellingPoint")}
+                  error={errors["sellingPoint"]}
+                  placeholder="Organic chamomile & tart cherry blend with zero melatonin grogginess"
+                />
+                <CharCount value={brief.product.sellingPoint} max={500} />
+              </div>
+              <div className="space-y-1">
+                <TextField
+                  label="Who is it for?"
+                  id="target-audience"
+                  required
+                  value={brief.product.targetAudience}
+                  onChange={setProduct("targetAudience")}
+                  error={errors["targetAudience"]}
+                />
+                <CharCount value={brief.product.targetAudience} max={1000} />
+              </div>
               <div className="space-y-2">
                 <span className="text-sm font-medium">Product images (optional)</span>
                 {user?.id && <ImageUploader userId={user.id} value={images} onChange={setImages} />}
@@ -351,59 +423,88 @@ function NewCampaign() {
                   }
                 />
                 {errors["objective"] && (
-                  <p className="text-xs font-medium text-destructive">{errors["objective"]}</p>
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {errors["objective"]}
+                  </p>
                 )}
               </div>
-              <TextAreaField
-                label="Anything else about the goal?"
-                id="objective-custom"
-                rows={3}
-                value={brief.objective.custom}
-                onChange={(value) =>
-                  setBrief((prev) => ({ ...prev, objective: { ...prev.objective, custom: value } }))
-                }
-              />
+              <div className="space-y-1">
+                <TextAreaField
+                  label="Anything else about the goal?"
+                  id="objective-custom"
+                  rows={3}
+                  value={brief.objective.custom}
+                  onChange={(value) =>
+                    setBrief((prev) => ({
+                      ...prev,
+                      objective: { ...prev.objective, custom: value },
+                    }))
+                  }
+                  error={errors["objectiveCustom"]}
+                />
+                <CharCount value={brief.objective.custom} max={500} />
+              </div>
             </>
           )}
 
           {step === 2 && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
-                  label="Age range"
-                  id="age"
-                  value={brief.audience.ageRange}
-                  onChange={setAudience("ageRange")}
-                  placeholder="25-45"
-                />
-                <TextField
-                  label="Location"
-                  id="location"
-                  value={brief.audience.location}
-                  onChange={setAudience("location")}
-                />
+                <div className="space-y-1">
+                  <TextField
+                    label="Age range"
+                    id="age"
+                    value={brief.audience.ageRange}
+                    onChange={setAudience("ageRange")}
+                    error={errors["ageRange"]}
+                    placeholder="25-45"
+                  />
+                  <CharCount value={brief.audience.ageRange} max={60} />
+                </div>
+                <div className="space-y-1">
+                  <TextField
+                    label="Location"
+                    id="location"
+                    value={brief.audience.location}
+                    onChange={setAudience("location")}
+                    error={errors["location"]}
+                  />
+                  <CharCount value={brief.audience.location} max={160} />
+                </div>
               </div>
-              <TextAreaField
-                label="Interests"
-                id="interests"
-                rows={3}
-                value={brief.audience.interests}
-                onChange={setAudience("interests")}
-              />
-              <TextAreaField
-                label="Pain points"
-                id="pain"
-                rows={3}
-                value={brief.audience.painPoints}
-                onChange={setAudience("painPoints")}
-              />
-              <TextAreaField
-                label="Desired outcome"
-                id="outcome"
-                rows={3}
-                value={brief.audience.desiredOutcome}
-                onChange={setAudience("desiredOutcome")}
-              />
+              <div className="space-y-1">
+                <TextAreaField
+                  label="Interests"
+                  id="interests"
+                  rows={3}
+                  value={brief.audience.interests}
+                  onChange={setAudience("interests")}
+                  error={errors["interests"]}
+                />
+                <CharCount value={brief.audience.interests} max={1000} />
+              </div>
+              <div className="space-y-1">
+                <TextAreaField
+                  label="Pain points"
+                  id="pain"
+                  rows={3}
+                  value={brief.audience.painPoints}
+                  onChange={setAudience("painPoints")}
+                  error={errors["painPoints"]}
+                />
+                <CharCount value={brief.audience.painPoints} max={1000} />
+              </div>
+              <div className="space-y-1">
+                <TextAreaField
+                  label="Desired outcome"
+                  id="outcome"
+                  rows={3}
+                  value={brief.audience.desiredOutcome}
+                  onChange={setAudience("desiredOutcome")}
+                  error={errors["desiredOutcome"]}
+                />
+                <CharCount value={brief.audience.desiredOutcome} max={1000} />
+              </div>
             </>
           )}
 
@@ -420,7 +521,9 @@ function NewCampaign() {
                   columns={4}
                 />
                 {errors["style"] && (
-                  <p className="text-xs font-medium text-destructive">{errors["style"]}</p>
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {errors["style"]}
+                  </p>
                 )}
               </div>
               <div className="space-y-2">
@@ -431,36 +534,53 @@ function NewCampaign() {
                   onChange={setProduct("brandTone")}
                   columns={4}
                 />
+                {errors["brandTone"] && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {errors["brandTone"]}
+                  </p>
+                )}
               </div>
-              <TextField
-                label="Preferred call to action"
-                id="cta"
-                value={brief.product.cta}
-                onChange={setProduct("cta")}
-                placeholder="Shop now"
-              />
-              <TextAreaField
-                label="Style notes"
-                id="style-custom"
-                rows={3}
-                value={brief.style.custom}
-                onChange={(value) =>
-                  setBrief((prev) => ({ ...prev, style: { ...prev.style, custom: value } }))
-                }
-              />
+              <div className="space-y-1">
+                <TextField
+                  label="Preferred call to action"
+                  id="cta"
+                  value={brief.product.cta}
+                  onChange={setProduct("cta")}
+                  error={errors["cta"]}
+                  placeholder="Shop now"
+                />
+                <CharCount value={brief.product.cta} max={120} />
+              </div>
+              <div className="space-y-1">
+                <TextAreaField
+                  label="Style notes"
+                  id="style-custom"
+                  rows={3}
+                  value={brief.style.custom}
+                  onChange={(value) =>
+                    setBrief((prev) => ({ ...prev, style: { ...prev.style, custom: value } }))
+                  }
+                  error={errors["styleCustom"]}
+                />
+                <CharCount value={brief.style.custom} max={500} />
+              </div>
             </>
           )}
 
           {step === 4 && (
             <>
-              <TextField
-                label="Campaign name"
-                id="campaign-name"
-                value={brief.name}
-                onChange={(value) => setBrief((prev) => ({ ...prev, name: value }))}
-                placeholder={brief.product.name}
-                hint="Leave blank to use the product name."
-              />
+              <div className="space-y-1">
+                <TextField
+                  label="Campaign name"
+                  id="campaign-name"
+                  value={brief.name}
+                  onChange={(value) => setBrief((prev) => ({ ...prev, name: value }))}
+                  error={errors["campaignName"]}
+                  placeholder={brief.product.name}
+                  hint="Leave blank to use the product name."
+                />
+                <CharCount value={brief.name} max={160} />
+              </div>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <Summary label="Product" value={brief.product.name} />
                 <Summary label="Brand" value={brief.product.brandName || "—"} />
@@ -470,6 +590,51 @@ function NewCampaign() {
                 <Summary label="Audience" value={brief.product.targetAudience} />
                 <Summary label="Images" value={`${images.length} uploaded`} />
               </dl>
+              {reviewIssues.length > 0 && (
+                <div
+                  role="alert"
+                  className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">
+                        Some details are missing ({reviewIssues.length}{" "}
+                        {reviewIssues.length === 1 ? "field" : "fields"})
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Fix these fields before saving or generating your campaign.
+                      </p>
+                    </div>
+                  </div>
+                  <ul className="space-y-2">
+                    {reviewIssues.map((issue) => (
+                      <li
+                        key={issue.path}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-background/80 px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground">
+                            {issue.label}{" "}
+                            <span className="text-xs font-normal text-muted-foreground">
+                              (Step {issue.stepIndex + 1}: {issue.stepLabel})
+                            </span>
+                          </p>
+                          <p className="text-xs text-destructive">{issue.message}</p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => jumpToIssueStep(issue.stepIndex)}
+                        >
+                          {issue.stepIndex === 4 ? "Focus field" : `Go to ${issue.stepLabel}`}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {providerQuery.isSuccess && !aiConfigured && (
                 <div
                   role="status"
@@ -617,6 +782,20 @@ function NewCampaign() {
         </AlertDialogContent>
       </AlertDialog>
     </AppShell>
+  );
+}
+
+function CharCount({ value, max }: { value: string; max: number }) {
+  const over = value.length > max;
+  return (
+    <p
+      className={cn(
+        "text-right text-xs tabular-nums",
+        over ? "font-medium text-destructive" : "text-muted-foreground",
+      )}
+    >
+      {value.length} / {max}
+    </p>
   );
 }
 
