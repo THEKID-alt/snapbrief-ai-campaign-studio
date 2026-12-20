@@ -3,6 +3,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { isOwnedStoragePath } from "./campaign-ownership";
 import {
   campaignBriefSchema,
   SECTION_TYPES,
@@ -285,8 +286,8 @@ export const attachCampaignImages = createServerFn({ method: "POST" })
       .maybeSingle();
     if (campaignError) throw new Error(campaignError.message);
     if (!campaign) throw new Error("Campaign not found");
-    // Storage paths are always namespaced by user id; reject anything else.
-    const invalid = data.images.find((i) => !i.storage_path.startsWith(`${context.userId}/`));
+    // Storage paths are always namespaced by user id; reject anything else or traversal.
+    const invalid = data.images.find((i) => !isOwnedStoragePath(i.storage_path, context.userId));
     if (invalid) throw new Error("Invalid storage path");
 
     for (const image of data.images) {
