@@ -11,8 +11,10 @@
 
 import { AiError } from "./provider.server";
 import { GEMINI_TEXT_MODEL, GEMINI_TEXT_MODEL_DIRECT } from "../providers/status.server";
+import { extractJson } from "./json";
 
 export { AiError } from "./provider.server";
+export { extractJson } from "./json";
 
 export type ImagePart = { mimeType: string; base64: string };
 
@@ -34,40 +36,25 @@ export type TextProvider = {
 
 const GATEWAY_CHAT = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
-/** Default timeout for AI provider requests (ms). */
-const DEFAULT_TIMEOUT_MS = 60_000;
+/** Default timeout for AI provider requests (ms). Override with SNAPBRIEF_AI_TIMEOUT_MS. */
+export const DEFAULT_TIMEOUT_MS = (() => {
+  const envValue = process.env["SNAPBRIEF_AI_TIMEOUT_MS"];
+  if (envValue) {
+    const parsed = parseInt(envValue, 10);
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return 120_000;
+})();
 
 /** Maximum retries for transient errors. */
-const MAX_RETRIES = 2;
+export const MAX_RETRIES = 2;
 
 /** Base delay for exponential backoff (ms). */
-const BASE_RETRY_DELAY_MS = 1_000;
+export const BASE_RETRY_DELAY_MS = 1_000;
 
 function env(name: string): string | undefined {
   const value = process.env[name];
   return value && value.trim().length > 0 ? value.trim() : undefined;
-}
-
-export function extractJson(raw: string): unknown {
-  const trimmed = raw
-    .trim()
-    .replace(/^```(?:json)?/i, "")
-    .replace(/```$/, "")
-    .trim();
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    const start = trimmed.indexOf("{");
-    const end = trimmed.lastIndexOf("}");
-    if (start !== -1 && end > start) {
-      try {
-        return JSON.parse(trimmed.slice(start, end + 1));
-      } catch {
-        /* fall through */
-      }
-    }
-    throw new AiError("malformed", "The AI response could not be parsed as JSON.");
-  }
 }
 
 export function assertGatewayOk(status: number, detail: string): void {
@@ -91,8 +78,9 @@ export function assertGatewayOk(status: number, detail: string): void {
 
 /**
  * Fetches JSON with timeout and retry logic for transient errors.
+ * Retries on network errors, 429 (rate limited), and 503 (service unavailable).
  */
-async function fetchJsonWithRetry(
+export async function fetchJsonWithRetry(
   url: string,
   headers: Record<string, string>,
   body: unknown,
@@ -113,9 +101,33 @@ async function fetchJsonWithRetry(
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
+
+      // Retry on rate limit (429) or service unavailable (503)
+      if (response.status === 429 || response.status === 503) {
+        const detail = await response.text().catch(() => "");
+        const code = response.status === 429 ? "rate_limited" : "provider_error";
+        lastError = new AiError(code, `AI provider returned ${response.status}: ${detail.slice(0, 300)}`);
+
+        // If this is the last attempt, throw
+        if (attempt === retries) {
+          throw lastError;
+        }
+
+        // Exponential backoff before retry
+        const delay = BASE_RETRY_DELAY_MS * Math.pow(2, attempt);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+
       return response;
     } catch (error) {
       clearTimeout(timeoutId);
+
+      // If it's already an AiError (from 429/503 on final attempt), rethrow unchanged
+      if (error instanceof AiError) {
+        throw error;
+      }
+
       lastError = error instanceof Error ? error : new Error(String(error));
 
       // Don't retry on abort (timeout) or non-network errors

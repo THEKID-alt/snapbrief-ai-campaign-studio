@@ -258,11 +258,13 @@ export const askSnapBrief = createServerFn({ method: "POST" })
     const { SECTION_TYPES } = await import("./campaign-schema");
     const { creativeBibleSchema } = await import("./intelligence-schema");
 
+    // Verify the caller owns this campaign BEFORE any write, so a foreign
+    // campaign id can never receive a message row.
+    const { campaign, ctx } = await campaignContext(supabase, data.id, userId);
+
     await supabase
       .from("campaign_messages")
       .insert({ campaign_id: data.id, user_id: userId, role: "user", content: data.instruction });
-
-    const { campaign, ctx } = await campaignContext(supabase, data.id, userId);
 
     const { data: assetRows } = await supabase
       .from("campaign_assets")

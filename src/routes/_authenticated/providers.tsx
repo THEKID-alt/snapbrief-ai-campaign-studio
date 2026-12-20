@@ -43,7 +43,9 @@ function ProvidersPage() {
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           SnapBrief never pretends a capability exists. Anything marked NOT CONFIGURED is genuinely
           unavailable until the listed environment variable is added in Project Settings → Secrets.
-          Secret values are only ever read server-side and are never displayed here.
+          A provider marked "Key present — not wired up" has its secret configured, but no request
+          to it is implemented in this build, so it has not produced anything. Secret values are
+          only ever read server-side and are never displayed here.
         </p>
       </header>
 
@@ -68,9 +70,13 @@ function ProvidersPage() {
                     {provider.capability}
                   </p>
                 </div>
-                {provider.configured ? (
+                {provider.configured && provider.implemented ? (
                   <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
                     <CheckCircle2 className="size-3" /> Connected
+                  </Badge>
+                ) : provider.configured ? (
+                  <Badge variant="outline" className="border-border bg-secondary text-muted-foreground">
+                    <Plug className="size-3" /> Key present — not wired up
                   </Badge>
                 ) : (
                   <Badge
