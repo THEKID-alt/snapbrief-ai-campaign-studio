@@ -5,8 +5,19 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SECTION_TYPES, sectionSchemas, campaignBriefSchema, type CampaignBrief } from "../campaign-schema";
-import { generateCampaign, generateMissingSections, regenerateSection, regenerateAsset, demoSection } from "./generator.server";
+import {
+  SECTION_TYPES,
+  sectionSchemas,
+  campaignBriefSchema,
+  type CampaignBrief,
+} from "../campaign-schema";
+import {
+  generateCampaign,
+  generateMissingSections,
+  regenerateSection,
+  regenerateAsset,
+  demoSection,
+} from "./generator.server";
 import { AiError } from "./provider.server";
 
 // A valid campaign brief for testing
@@ -18,7 +29,8 @@ const testBrief: CampaignBrief = {
     description: "A test product for testing AI generation.",
     category: "Testing",
     price: "$10",
-    benefits: "Makes testing easy and reliable.\nReduces flaky test noise.\nSpeeds up CI pipelines.",
+    benefits:
+      "Makes testing easy and reliable.\nReduces flaky test noise.\nSpeeds up CI pipelines.",
     features: "Automated tests\nCI integration\nZero-config setup",
     targetAudience: "Developers who value quality",
     brandTone: "Professional",
@@ -26,14 +38,24 @@ const testBrief: CampaignBrief = {
     cta: "Start testing",
   },
   objective: { primary: "Product launch", custom: "" },
-  audience: { ageRange: "25-45", location: "Global", interests: "Software quality", painPoints: "Flaky tests", desiredOutcome: "Reliable CI" },
+  audience: {
+    ageRange: "25-45",
+    location: "Global",
+    interests: "Software quality",
+    painPoints: "Flaky tests",
+    desiredOutcome: "Reliable CI",
+  },
   style: { preset: "Professional", custom: "" },
 };
 
 /**
  * Creates a mock AI provider that returns predefined responses.
  */
-function createMockProvider(responses: Map<string, unknown>): { id: string; model: string; completeJson: (req: any) => Promise<unknown> } {
+function createMockProvider(responses: Map<string, unknown>): {
+  id: string;
+  model: string;
+  completeJson: (req: any) => Promise<unknown>;
+} {
   return {
     id: "mock-provider",
     model: "mock-model",
@@ -63,25 +85,69 @@ function createValidMockResponses(brief: CampaignBrief): Map<string, unknown> {
     coreMessage: "Test Product makes testing easy and reliable.",
     usp: "Zero-flakiness guarantee",
     positioning: "The professional choice for developers who are done with flaky tests.",
-    angle: "Lead with the transformation, prove it with the feature set, close with \"Start testing\".",
+    angle:
+      'Lead with the transformation, prove it with the feature set, close with "Start testing".',
   });
 
   // Ads response
   responses.set("ads", {
     variations: [
-      { headline: "Test Product: Makes testing easy", primaryText: "If flaky tests are slowing you down, Test Product handles it.", description: "Made for developers.", cta: "Start testing" },
-      { headline: "Stop settling for flaky tests", primaryText: "Test Product was designed around one job: making testing easy.", description: "A professional approach to product launch.", cta: "Start testing" },
-      { headline: "The Professional way to easy testing", primaryText: "Developers choose Test Product because it removes the guesswork.", description: "See why Test Product is different.", cta: "Start testing" },
+      {
+        headline: "Test Product: Makes testing easy",
+        primaryText: "If flaky tests are slowing you down, Test Product handles it.",
+        description: "Made for developers.",
+        cta: "Start testing",
+      },
+      {
+        headline: "Stop settling for flaky tests",
+        primaryText: "Test Product was designed around one job: making testing easy.",
+        description: "A professional approach to product launch.",
+        cta: "Start testing",
+      },
+      {
+        headline: "The Professional way to easy testing",
+        primaryText: "Developers choose Test Product because it removes the guesswork.",
+        description: "See why Test Product is different.",
+        cta: "Start testing",
+      },
     ],
   });
 
   // Social response
   responses.set("social", {
     posts: [
-      { platform: "Instagram", hook: "Easy testing — in one step.", content: "Test Product exists for one reason: making testing easy.\n\nSwipe to see how it works, then tap the link to try it.", hashtags: "#TestProduct #Testing #SoftwareQuality", notes: "Carousel: product hero, benefit close-up, before/after, CTA card." },
-      { platform: "TikTok", hook: "POV: you finally fixed flaky tests", content: "0-3s: hook on camera.\n3-10s: show Test Product in use.\n10-20s: name the benefit — easy testing.\n20-25s: \"Start testing\".", hashtags: "#softwaretesting #developer #howto", notes: "Handheld, natural light, on-screen captions throughout." },
-      { platform: "Facebook", hook: "A better way to easy testing", content: "We built Test Product for developers. It removes the manual work and gets you to the result faster.\n\nStart testing →", hashtags: "", notes: "Single image post with a clear product shot." },
-      { platform: "LinkedIn", hook: "Why we built Test Product", content: "Most developers lose hours to flaky tests.\n\nTest Product takes a different approach: easy testing.\n\nHere is what that changes in practice — and what we learned building it.", hashtags: "#softwarequality #testing", notes: "Text-first post, no external link in the first comment." },
+      {
+        platform: "Instagram",
+        hook: "Easy testing — in one step.",
+        content:
+          "Test Product exists for one reason: making testing easy.\n\nSwipe to see how it works, then tap the link to try it.",
+        hashtags: "#TestProduct #Testing #SoftwareQuality",
+        notes: "Carousel: product hero, benefit close-up, before/after, CTA card.",
+      },
+      {
+        platform: "TikTok",
+        hook: "POV: you finally fixed flaky tests",
+        content:
+          '0-3s: hook on camera.\n3-10s: show Test Product in use.\n10-20s: name the benefit — easy testing.\n20-25s: "Start testing".',
+        hashtags: "#softwaretesting #developer #howto",
+        notes: "Handheld, natural light, on-screen captions throughout.",
+      },
+      {
+        platform: "Facebook",
+        hook: "A better way to easy testing",
+        content:
+          "We built Test Product for developers. It removes the manual work and gets you to the result faster.\n\nStart testing →",
+        hashtags: "",
+        notes: "Single image post with a clear product shot.",
+      },
+      {
+        platform: "LinkedIn",
+        hook: "Why we built Test Product",
+        content:
+          "Most developers lose hours to flaky tests.\n\nTest Product takes a different approach: easy testing.\n\nHere is what that changes in practice — and what we learned building it.",
+        hashtags: "#softwarequality #testing",
+        notes: "Text-first post, no external link in the first comment.",
+      },
     ],
   });
 
@@ -96,14 +162,45 @@ function createValidMockResponses(brief: CampaignBrief): Map<string, unknown> {
   // Video response
   responses.set("video", {
     duration: "30 seconds",
-    hook: "\"This is what flaky tests costs you every week.\"",
-    visualDescription: "Professional look: clean set, soft directional light, muted background with one accent colour pulled from the product.",
+    hook: '"This is what flaky tests costs you every week."',
+    visualDescription:
+      "Professional look: clean set, soft directional light, muted background with one accent colour pulled from the product.",
     scenes: [
-      { timecode: "0:00–0:04", visual: "Close-up of the problem: flaky tests.", camera: "Static macro, shallow depth of field.", onScreenText: "flaky tests", voiceover: "There's a reason developers dread this part." },
-      { timecode: "0:04–0:12", visual: "Test Product enters frame and is used in a single continuous action.", camera: "Slow push in, handheld stabilised.", onScreenText: "Test Product", voiceover: "Test Product takes it from here." },
-      { timecode: "0:12–0:20", visual: "Result shot demonstrating easy testing.", camera: "Gentle orbit around the finished result.", onScreenText: "easy testing", voiceover: "Easy testing. No extra steps." },
-      { timecode: "0:20–0:26", visual: "Quick cuts of key features: Automated tests, CI integration.", camera: "Fast cuts, matched framing.", onScreenText: "Built for the way you actually work", voiceover: "Designed for developers." },
-      { timecode: "0:26–0:30", visual: "Product on clean background with logo lockup.", camera: "Static hero frame.", onScreenText: "Start testing", voiceover: "Test Product. Start testing." },
+      {
+        timecode: "0:00–0:04",
+        visual: "Close-up of the problem: flaky tests.",
+        camera: "Static macro, shallow depth of field.",
+        onScreenText: "flaky tests",
+        voiceover: "There's a reason developers dread this part.",
+      },
+      {
+        timecode: "0:04–0:12",
+        visual: "Test Product enters frame and is used in a single continuous action.",
+        camera: "Slow push in, handheld stabilised.",
+        onScreenText: "Test Product",
+        voiceover: "Test Product takes it from here.",
+      },
+      {
+        timecode: "0:12–0:20",
+        visual: "Result shot demonstrating easy testing.",
+        camera: "Gentle orbit around the finished result.",
+        onScreenText: "easy testing",
+        voiceover: "Easy testing. No extra steps.",
+      },
+      {
+        timecode: "0:20–0:26",
+        visual: "Quick cuts of key features: Automated tests, CI integration.",
+        camera: "Fast cuts, matched framing.",
+        onScreenText: "Built for the way you actually work",
+        voiceover: "Designed for developers.",
+      },
+      {
+        timecode: "0:26–0:30",
+        visual: "Product on clean background with logo lockup.",
+        camera: "Static hero frame.",
+        onScreenText: "Start testing",
+        voiceover: "Test Product. Start testing.",
+      },
     ],
     musicDirection: "Understated modern beat, builds at 0:12, resolves on the final frame.",
     finalCta: "Start testing",
@@ -112,21 +209,36 @@ function createValidMockResponses(brief: CampaignBrief): Map<string, unknown> {
   // Landing response
   responses.set("landing", {
     heroHeadline: "Easy testing, without the busywork",
-    heroSubheading: "Test Product helps developers get from start to result faster. Zero-flakiness guarantee.",
+    heroSubheading:
+      "Test Product helps developers get from start to result faster. Zero-flakiness guarantee.",
     heroCta: "Start testing",
-    problem: "Right now, developers deal with flaky tests. It's slow, inconsistent, and easy to put off.",
+    problem:
+      "Right now, developers deal with flaky tests. It's slow, inconsistent, and easy to put off.",
     benefits: ["Makes testing easy and reliable.", "Automated tests", "CI integration"],
     features: [
-      { title: "Automated tests", description: "How Automated tests helps you reach easy testing." },
+      {
+        title: "Automated tests",
+        description: "How Automated tests helps you reach easy testing.",
+      },
       { title: "CI integration", description: "How CI integration helps you reach easy testing." },
-      { title: "Zero-flakiness guarantee", description: "How Zero-flakiness guarantee helps you reach easy testing." },
+      {
+        title: "Zero-flakiness guarantee",
+        description: "How Zero-flakiness guarantee helps you reach easy testing.",
+      },
     ],
-    socialProofPlaceholder: "[PLACEHOLDER — replace with real customer quotes, results or logos. Do not publish invented social proof.]",
+    socialProofPlaceholder:
+      "[PLACEHOLDER — replace with real customer quotes, results or logos. Do not publish invented social proof.]",
     faq: [
       { question: "Who is Test Product for?", answer: "Developers who value quality." },
-      { question: "How long does it take to get started?", answer: "Most people are set up in a single sitting." },
+      {
+        question: "How long does it take to get started?",
+        answer: "Most people are set up in a single sitting.",
+      },
       { question: "How much does it cost?", answer: "Pricing starts at $10." },
-      { question: "What if it isn't right for me?", answer: "Add your guarantee or refund policy here before publishing." },
+      {
+        question: "What if it isn't right for me?",
+        answer: "Add your guarantee or refund policy here before publishing.",
+      },
     ],
     finalCta: "Start testing — easy testing starts today.",
   });
@@ -155,7 +267,11 @@ test("generateCampaign returns all six sections with valid content when provider
   for (const section of result.sections) {
     const schema = sectionSchemas[section.sectionType];
     const parsed = schema.safeParse(section.content);
-    assert.equal(parsed.success, true, `Section ${section.sectionType} failed validation: ${parsed.error?.message}`);
+    assert.equal(
+      parsed.success,
+      true,
+      `Section ${section.sectionType} failed validation: ${parsed.error?.message}`,
+    );
   }
 });
 
@@ -283,8 +399,22 @@ test("regenerateAsset produces valid ad variation", async () => {
 });
 
 test("regenerateAsset produces valid social post preserving platform", async () => {
-  const currentAsset = { platform: "Instagram", hook: "Old hook", content: "Old content", hashtags: "#old", notes: "Old notes" };
-  const siblings = [{ platform: "LinkedIn", hook: "LinkedIn hook", content: "LinkedIn content", hashtags: "#linkedin", notes: "LinkedIn notes" }];
+  const currentAsset = {
+    platform: "Instagram",
+    hook: "Old hook",
+    content: "Old content",
+    hashtags: "#old",
+    notes: "Old notes",
+  };
+  const siblings = [
+    {
+      platform: "LinkedIn",
+      hook: "LinkedIn hook",
+      content: "LinkedIn content",
+      hashtags: "#linkedin",
+      notes: "LinkedIn notes",
+    },
+  ];
 
   const result = await regenerateAsset({
     sectionType: "social",
@@ -324,7 +454,11 @@ test("demoSection produces valid content for all section types", () => {
   for (const type of SECTION_TYPES) {
     const content = demoSection(type, testBrief);
     const parsed = sectionSchemas[type].safeParse(content);
-    assert.equal(parsed.success, true, `demoSection ${type} failed validation: ${parsed.error?.message}`);
+    assert.equal(
+      parsed.success,
+      true,
+      `demoSection ${type} failed validation: ${parsed.error?.message}`,
+    );
   }
 });
 
@@ -332,7 +466,8 @@ test("Business Twin context is included in generation context when available", a
   // This test verifies that the context building function includes Business Twin
   // We can't easily test the full integration without Supabase, but we can verify
   // the formatBusinessTwinForPrompt function works correctly
-  const { formatBusinessTwinForPrompt, emptyBusinessTwin } = await import("../business-twin-schema");
+  const { formatBusinessTwinForPrompt, emptyBusinessTwin } =
+    await import("../business-twin-schema");
 
   const twin = emptyBusinessTwin();
   twin.businessProfile.businessName = "Test Biz";

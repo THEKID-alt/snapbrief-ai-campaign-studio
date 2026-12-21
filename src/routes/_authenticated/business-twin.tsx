@@ -231,9 +231,7 @@ function BusinessTwinPage() {
               <TabsTrigger value="business">Business &amp; Offer</TabsTrigger>
               <TabsTrigger value="audience">Audience</TabsTrigger>
               <TabsTrigger value="positioning">Positioning</TabsTrigger>
-              <TabsTrigger value="competitors">
-                Competitors ({form.competitors.length})
-              </TabsTrigger>
+              <TabsTrigger value="competitors">Competitors ({form.competitors.length})</TabsTrigger>
               <TabsTrigger value="insights">
                 Market Insights ({form.marketInsights.length})
               </TabsTrigger>
@@ -245,18 +243,14 @@ function BusinessTwinPage() {
             <TabsContent value="business" className="mt-4">
               <BusinessProfileEditor
                 value={form.businessProfile}
-                onChange={(businessProfile) =>
-                  updateForm((cur) => ({ ...cur, businessProfile }))
-                }
+                onChange={(businessProfile) => updateForm((cur) => ({ ...cur, businessProfile }))}
               />
             </TabsContent>
 
             <TabsContent value="audience" className="mt-4">
               <AudienceProfileEditor
                 value={form.audienceProfile}
-                onChange={(audienceProfile) =>
-                  updateForm((cur) => ({ ...cur, audienceProfile }))
-                }
+                onChange={(audienceProfile) => updateForm((cur) => ({ ...cur, audienceProfile }))}
               />
             </TabsContent>
 

@@ -8,12 +8,7 @@ import { brandKitSchema, personaSchema } from "./intelligence-schema";
  * and AI assumptions.
  */
 
-export const EVIDENCE_STATUSES = [
-  "verified",
-  "researched",
-  "hypothesis",
-  "ai_assumption",
-] as const;
+export const EVIDENCE_STATUSES = ["verified", "researched", "hypothesis", "ai_assumption"] as const;
 export type EvidenceStatus = (typeof EVIDENCE_STATUSES)[number];
 export const evidenceStatusSchema = z.enum(EVIDENCE_STATUSES);
 
@@ -227,32 +222,32 @@ export function isGroundedStatus(status: EvidenceStatus): boolean {
 function hasBusinessProfileContent(profile: TwinBusinessProfile): boolean {
   return Boolean(
     profile.businessName ||
-      profile.category ||
-      profile.summary ||
-      profile.valueProposition ||
-      profile.coreOffers.length > 0 ||
-      profile.proofPoints.length > 0,
+    profile.category ||
+    profile.summary ||
+    profile.valueProposition ||
+    profile.coreOffers.length > 0 ||
+    profile.proofPoints.length > 0,
   );
 }
 
 function hasAudienceContent(audience: TwinAudienceProfile): boolean {
   return Boolean(
     audience.name ||
-      audience.demographics ||
-      audience.lifestyle ||
-      audience.goals.length > 0 ||
-      audience.problems.length > 0 ||
-      audience.buyingTriggers.length > 0,
+    audience.demographics ||
+    audience.lifestyle ||
+    audience.goals.length > 0 ||
+    audience.problems.length > 0 ||
+    audience.buyingTriggers.length > 0,
   );
 }
 
 function hasPositioningContent(pos: TwinPositioning): boolean {
   return Boolean(
     pos.positioningStatement ||
-      pos.usp ||
-      pos.brandPromise ||
-      pos.differentiators.length > 0 ||
-      pos.messagingPillars.length > 0,
+    pos.usp ||
+    pos.brandPromise ||
+    pos.differentiators.length > 0 ||
+    pos.messagingPillars.length > 0,
   );
 }
 
@@ -385,14 +380,16 @@ export function formatBusinessTwinForPrompt(twin: BusinessTwin | null | undefine
 }
 
 /** Prefills an initial unsaved Business Twin draft from existing profile & Brand Kit defaults. */
-export function prefillBusinessTwinFromProfile(profile: {
-  brand_name?: string | null;
-  brand_description?: string | null;
-  brand_website?: string | null;
-  default_brand_tone?: string | null;
-  default_target_audience?: string | null;
-  brand_kit?: unknown;
-} | null): BusinessTwin {
+export function prefillBusinessTwinFromProfile(
+  profile: {
+    brand_name?: string | null;
+    brand_description?: string | null;
+    brand_website?: string | null;
+    default_brand_tone?: string | null;
+    default_target_audience?: string | null;
+    brand_kit?: unknown;
+  } | null,
+): BusinessTwin {
   if (!profile) return emptyBusinessTwin();
   const kit = brandKitSchema.safeParse(profile.brand_kit ?? {});
   const parsedKit = kit.success ? kit.data : null;

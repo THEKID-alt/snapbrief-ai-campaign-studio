@@ -6,7 +6,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { demoSection, DEMO_TAG } from "./demo.server";
-import { SECTION_TYPES, sectionSchemas, campaignBriefSchema, type CampaignBrief } from "../campaign-schema";
+import {
+  SECTION_TYPES,
+  sectionSchemas,
+  campaignBriefSchema,
+  type CampaignBrief,
+} from "../campaign-schema";
 
 const testBrief: CampaignBrief = {
   name: "Demo Campaign",
@@ -24,7 +29,13 @@ const testBrief: CampaignBrief = {
     cta: "Try demo",
   },
   objective: { primary: "Product launch", custom: "" },
-  audience: { ageRange: "20-40", location: "Global", interests: "Testing", painPoints: "Manual work", desiredOutcome: "Automation" },
+  audience: {
+    ageRange: "20-40",
+    location: "Global",
+    interests: "Testing",
+    painPoints: "Manual work",
+    desiredOutcome: "Automation",
+  },
   style: { preset: "Premium", custom: "" },
 };
 
@@ -32,7 +43,11 @@ test("demoSection produces valid content for all six section types", () => {
   for (const type of SECTION_TYPES) {
     const content = demoSection(type, testBrief);
     const parsed = sectionSchemas[type].safeParse(content);
-    assert.equal(parsed.success, true, `demoSection ${type} failed validation: ${parsed.error?.message}`);
+    assert.equal(
+      parsed.success,
+      true,
+      `demoSection ${type} failed validation: ${parsed.error?.message}`,
+    );
   }
 });
 
