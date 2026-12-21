@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
+import { parseRecoveryError } from "@/lib/auth-recovery";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -31,9 +32,11 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+const MIN_PASSWORD_LENGTH = 8;
+
 const credentialsSchema = z.object({
   email: z.string().email("Enter a valid email address"),
-  password: z.string().min(8, "Use at least 8 characters"),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`),
 });
 
 type Mode = "signin" | "signup" | "forgot" | "update";
@@ -49,11 +52,37 @@ function AuthPage() {
 
   // Password-recovery links return here with a temporary session.
   useEffect(() => {
+    let active = true;
+    let sawRecovery = false;
+
     const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setMode("update");
+      if (event === "PASSWORD_RECOVERY") {
+        sawRecovery = true;
+        setError(null);
+        setMode("update");
+      }
     });
-    if (new URL(window.location.href).searchParams.get("mode") === "update") setMode("update");
-    return () => data.subscription.unsubscribe();
+
+    const recoveryError = parseRecoveryError(window.location.href);
+    if (recoveryError) {
+      setError(recoveryError);
+      setMode("forgot");
+    } else if (new URL(window.location.href).searchParams.get("mode") === "update") {
+      supabase.auth.getSession().then(({ data: sessionData }) => {
+        if (!active || sawRecovery) return;
+        if (sessionData.session) {
+          setMode("update");
+        } else {
+          setError("Your password reset link has expired or is missing a session. Request a new one below.");
+          setMode("forgot");
+        }
+      });
+    }
+
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -75,7 +104,9 @@ function AuthPage() {
     }
 
     if (mode === "update") {
-      if (password.length < 8) return setError("Use at least 8 characters");
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        return setError(`Use at least ${MIN_PASSWORD_LENGTH} characters`);
+      }
       setBusy(true);
       const { error: updateError } = await supabase.auth.updateUser({ password });
       setBusy(false);
@@ -173,9 +204,14 @@ function AuthPage() {
                       id="new-password"
                       type="password"
                       autoComplete="new-password"
+                      required
+                      minLength={MIN_PASSWORD_LENGTH}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
+                    <p className="text-xs text-muted-foreground">
+                      Use at least {MIN_PASSWORD_LENGTH} characters.
+                    </p>
                   </div>
                   {error && <p className="text-sm font-medium text-destructive">{error}</p>}
                   <Button type="submit" className="w-full" disabled={busy}>
@@ -277,9 +313,15 @@ function AuthPage() {
                       type="password"
                       autoComplete={mode === "signup" ? "new-password" : "current-password"}
                       required
+                      minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
+                    {mode === "signup" && (
+                      <p className="text-xs text-muted-foreground">
+                        Use at least {MIN_PASSWORD_LENGTH} characters.
+                      </p>
+                    )}
                   </div>
 
                   {error && (
