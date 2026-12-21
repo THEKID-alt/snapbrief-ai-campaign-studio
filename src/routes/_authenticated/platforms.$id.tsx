@@ -219,7 +219,12 @@ function PlatformsEditor({ id }: { id: string }) {
                 ))}
               </div>
               <Button
-                disabled={!configured || selected.length === 0 || mutation.isPending || improveMutation.isPending}
+                disabled={
+                  !configured ||
+                  selected.length === 0 ||
+                  mutation.isPending ||
+                  improveMutation.isPending
+                }
                 onClick={() => {
                   const existing = selected.filter((p) =>
                     query.data.adaptations.some((item) => item.platform === p),
@@ -252,7 +257,14 @@ function PlatformsEditor({ id }: { id: string }) {
                 const supportsHashtags = PLATFORM_SUPPORTS_HASHTAGS[item.platform];
                 const hashtagValue = hashtagInputs[item.platform] ?? draft.hashtags.join(" ");
                 return (
-                  <fieldset key={item.platform} disabled={(mutation.isPending && mutation.variables === "adapt") || improveMutation.isPending} className="min-w-0 space-y-3 border-t border-border py-5">
+                  <fieldset
+                    key={item.platform}
+                    disabled={
+                      (mutation.isPending && mutation.variables === "adapt") ||
+                      improveMutation.isPending
+                    }
+                    className="min-w-0 space-y-3 border-t border-border py-5"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold">{PLATFORM_LABELS[item.platform]}</h3>
@@ -390,7 +402,9 @@ function PlatformsEditor({ id }: { id: string }) {
                     )}
                     <div className="flex flex-wrap gap-2">
                       <Button
-                        disabled={!dirty || bodyMissing || mutation.isPending || improveMutation.isPending}
+                        disabled={
+                          !dirty || bodyMissing || mutation.isPending || improveMutation.isPending
+                        }
                         onClick={() => {
                           if (bodyMissing) {
                             toast.error(

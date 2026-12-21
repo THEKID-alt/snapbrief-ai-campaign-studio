@@ -68,9 +68,10 @@ export const saveBusinessTwin = createServerFn({ method: "POST" })
       .maybeSingle();
     if (profileReadError) throw new Error(profileReadError.message);
     if (!existingProfile) {
-      const { error: insertProfileError } = await context.supabase
-        .from("profiles")
-        .insert({ id: context.userId, email: (context.claims as { email?: string }).email ?? null });
+      const { error: insertProfileError } = await context.supabase.from("profiles").insert({
+        id: context.userId,
+        email: (context.claims as { email?: string }).email ?? null,
+      });
       if (insertProfileError) throw new Error(insertProfileError.message);
     }
 
@@ -79,12 +80,12 @@ export const saveBusinessTwin = createServerFn({ method: "POST" })
       .upsert(
         {
           user_id: context.userId,
-            business_profile: clean.businessProfile as unknown as NonNullable<Json>,
-            audience_profile: clean.audienceProfile as unknown as NonNullable<Json>,
-            positioning: clean.positioning as unknown as NonNullable<Json>,
-            competitors: clean.competitors as unknown as NonNullable<Json>,
-            market_insights: clean.marketInsights as unknown as NonNullable<Json>,
-            evidence_sources: clean.evidenceSources as unknown as NonNullable<Json>,
+          business_profile: clean.businessProfile as unknown as NonNullable<Json>,
+          audience_profile: clean.audienceProfile as unknown as NonNullable<Json>,
+          positioning: clean.positioning as unknown as NonNullable<Json>,
+          competitors: clean.competitors as unknown as NonNullable<Json>,
+          market_insights: clean.marketInsights as unknown as NonNullable<Json>,
+          evidence_sources: clean.evidenceSources as unknown as NonNullable<Json>,
         },
         { onConflict: "user_id" },
       )

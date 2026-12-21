@@ -4,7 +4,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatBusinessTwinForPrompt, sanitizeBusinessTwin, emptyBusinessTwin, isGroundedStatus } from "../business-twin-schema";
+import {
+  formatBusinessTwinForPrompt,
+  sanitizeBusinessTwin,
+  emptyBusinessTwin,
+  isGroundedStatus,
+} from "../business-twin-schema";
 import { EVIDENCE_STATUSES } from "../business-twin-schema";
 
 test("formatBusinessTwinForPrompt separates verified from unverified content", () => {

@@ -305,11 +305,17 @@ function DirectorEditor({ id }: { id: string }) {
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => {
-              if (dirty && !window.confirm("Rebuild the plan and discard unsaved plan edits?")) return;
+              if (dirty && !window.confirm("Rebuild the plan and discard unsaved plan edits?"))
+                return;
               if (dirty) setDraft(serverPlan);
               generateMutation.mutate();
             }}
-            disabled={!textConfigured || generateMutation.isPending || regenerateMutation.isPending || saveMutation.isPending}
+            disabled={
+              !textConfigured ||
+              generateMutation.isPending ||
+              regenerateMutation.isPending ||
+              saveMutation.isPending
+            }
           >
             {generateMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
@@ -320,8 +326,16 @@ function DirectorEditor({ id }: { id: string }) {
           </Button>
           <Button
             variant="outline"
-            onClick={() => { if (plan) saveMutation.mutate(plan); }}
-            disabled={!plan || !dirty || saveMutation.isPending || generateMutation.isPending || regenerateMutation.isPending}
+            onClick={() => {
+              if (plan) saveMutation.mutate(plan);
+            }}
+            disabled={
+              !plan ||
+              !dirty ||
+              saveMutation.isPending ||
+              generateMutation.isPending ||
+              regenerateMutation.isPending
+            }
           >
             {saveMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
@@ -359,7 +373,10 @@ function DirectorEditor({ id }: { id: string }) {
           </p>
         </div>
       ) : (
-        <fieldset disabled={generateMutation.isPending || regenerateMutation.isPending} className="min-w-0">
+        <fieldset
+          disabled={generateMutation.isPending || regenerateMutation.isPending}
+          className="min-w-0"
+        >
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <Badge variant="secondary">
               {plan.durationSeconds}s · {plan.aspectRatio}
@@ -371,9 +388,18 @@ function DirectorEditor({ id }: { id: string }) {
                 key={part}
                 size="sm"
                 variant="outline"
-                disabled={!textConfigured || regenerateMutation.isPending || generateMutation.isPending || saveMutation.isPending}
+                disabled={
+                  !textConfigured ||
+                  regenerateMutation.isPending ||
+                  generateMutation.isPending ||
+                  saveMutation.isPending
+                }
                 onClick={() => {
-                  if (dirty && !window.confirm("Regenerate this part and discard unsaved plan edits?")) return;
+                  if (
+                    dirty &&
+                    !window.confirm("Regenerate this part and discard unsaved plan edits?")
+                  )
+                    return;
                   if (dirty) setDraft(serverPlan);
                   setBusyPart(part);
                   regenerateMutation.mutate(part);

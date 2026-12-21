@@ -26,10 +26,12 @@ dist-ssr
 .idea
 .DS_Store
 *.suo
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
+
+# Agent Manager worktrees
+.kilo/
+
+# Lockfiles (this repo uses bun.lock)
+package-lock.json
 *.ntvs*
 *.njsproj
 *.sln

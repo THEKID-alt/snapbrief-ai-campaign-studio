@@ -21,6 +21,8 @@ test("late save completion never resurrects a discarded draft", () => {
 test("keyed campaign saves clear only the submitted edits and preserve later typing", () => {
   const submitted = { body: "Submitted" };
   assert.equal(clearSubmittedDraft({ ...submitted }, submitted), undefined);
-  assert.deepEqual(clearSubmittedDraft({ body: "Typed later" }, submitted), { body: "Typed later" });
+  assert.deepEqual(clearSubmittedDraft({ body: "Typed later" }, submitted), {
+    body: "Typed later",
+  });
   assert.equal(clearSubmittedDraft(undefined, submitted), undefined);
 });

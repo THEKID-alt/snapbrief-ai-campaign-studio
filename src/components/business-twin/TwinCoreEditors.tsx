@@ -174,12 +174,42 @@ export function AudienceProfileEditor({
           value={value.lifestyle}
           onChange={(v) => set("lifestyle", v)}
         />
-        <ListEditor label="Goals" id="bt-aud-goals" value={value.goals} onChange={(v) => set("goals", v)} />
-        <ListEditor label="Problems & pains" id="bt-aud-problems" value={value.problems} onChange={(v) => set("problems", v)} />
-        <ListEditor label="Motivations" id="bt-aud-motivations" value={value.motivations} onChange={(v) => set("motivations", v)} />
-        <ListEditor label="Buying triggers" id="bt-aud-triggers" value={value.buyingTriggers} onChange={(v) => set("buyingTriggers", v)} />
-        <ListEditor label="Common objections" id="bt-aud-objections" value={value.objections} onChange={(v) => set("objections", v)} />
-        <ListEditor label="Desired outcomes" id="bt-aud-outcomes" value={value.desiredOutcomes} onChange={(v) => set("desiredOutcomes", v)} />
+        <ListEditor
+          label="Goals"
+          id="bt-aud-goals"
+          value={value.goals}
+          onChange={(v) => set("goals", v)}
+        />
+        <ListEditor
+          label="Problems & pains"
+          id="bt-aud-problems"
+          value={value.problems}
+          onChange={(v) => set("problems", v)}
+        />
+        <ListEditor
+          label="Motivations"
+          id="bt-aud-motivations"
+          value={value.motivations}
+          onChange={(v) => set("motivations", v)}
+        />
+        <ListEditor
+          label="Buying triggers"
+          id="bt-aud-triggers"
+          value={value.buyingTriggers}
+          onChange={(v) => set("buyingTriggers", v)}
+        />
+        <ListEditor
+          label="Common objections"
+          id="bt-aud-objections"
+          value={value.objections}
+          onChange={(v) => set("objections", v)}
+        />
+        <ListEditor
+          label="Desired outcomes"
+          id="bt-aud-outcomes"
+          value={value.desiredOutcomes}
+          onChange={(v) => set("desiredOutcomes", v)}
+        />
         <ListEditor
           label="Where they spend time"
           id="bt-aud-channels"
@@ -207,7 +237,8 @@ export function PositioningEditor({
         <div>
           <h2 className="text-base font-semibold">Positioning &amp; Messaging Rules</h2>
           <p className="text-xs text-muted-foreground">
-            How you stand apart from alternatives and the exact language rules campaigns must follow.
+            How you stand apart from alternatives and the exact language rules campaigns must
+            follow.
           </p>
         </div>
         <EvidenceStatusBadge status={value.evidenceStatus} />

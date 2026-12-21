@@ -348,9 +348,9 @@ function LabEditor({ id }: { id: string }) {
                 {countError}
               </p>
             ) : (
-            <p className="text-xs text-muted-foreground">
-              Between 4 and 10. Four is the usual sweet spot.
-            </p>
+              <p className="text-xs text-muted-foreground">
+                Between 4 and 10. Four is the usual sweet spot.
+              </p>
             )}
           </div>
           <div>
@@ -398,7 +398,13 @@ function LabEditor({ id }: { id: string }) {
               return;
             generateMutation.mutate();
           }}
-          disabled={!textConfigured || !countValid || generateMutation.isPending || reworkMutation.isPending || saveMutation.isPending}
+          disabled={
+            !textConfigured ||
+            !countValid ||
+            generateMutation.isPending ||
+            reworkMutation.isPending ||
+            saveMutation.isPending
+          }
         >
           {generateMutation.isPending ? (
             <Loader2 className="size-4 animate-spin" />
@@ -425,7 +431,10 @@ function LabEditor({ id }: { id: string }) {
           </p>
         </div>
       ) : (
-        <fieldset disabled={generateMutation.isPending || reworkMutation.isPending} className="mt-6 min-w-0 space-y-4">
+        <fieldset
+          disabled={generateMutation.isPending || reworkMutation.isPending}
+          className="mt-6 min-w-0 space-y-4"
+        >
           {items.map((item) => {
             const draft = drafts[item.id] ?? item;
             const dirty = JSON.stringify(draft) !== JSON.stringify(item);
@@ -467,7 +476,12 @@ function LabEditor({ id }: { id: string }) {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={!textConfigured || reworkMutation.isPending || generateMutation.isPending || saveMutation.isPending}
+                      disabled={
+                        !textConfigured ||
+                        reworkMutation.isPending ||
+                        generateMutation.isPending ||
+                        saveMutation.isPending
+                      }
                       onClick={() => {
                         if (
                           dirty &&
@@ -540,7 +554,13 @@ function LabEditor({ id }: { id: string }) {
                       }
                       saveMutation.mutate(draft);
                     }}
-                    disabled={!dirty || !editCheck.ok || saveMutation.isPending || generateMutation.isPending || reworkMutation.isPending}
+                    disabled={
+                      !dirty ||
+                      !editCheck.ok ||
+                      saveMutation.isPending ||
+                      generateMutation.isPending ||
+                      reworkMutation.isPending
+                    }
                   >
                     {saveMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
