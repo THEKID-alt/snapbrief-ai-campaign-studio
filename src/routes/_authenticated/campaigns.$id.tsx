@@ -26,6 +26,7 @@ import {
   SECTION_TYPES,
   type CampaignRecord,
   type SectionType,
+  type VideoContent,
 } from "@/lib/campaign-schema";
 import {
   generateCampaignContent,
@@ -46,6 +47,7 @@ import {
   slugify,
 } from "@/lib/export";
 import { getProfile } from "@/lib/profile.functions";
+import { promptPackMarkdown, shotListMarkdown } from "@/lib/storyboard/storyboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -719,6 +721,38 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
               >
                 <Download className="size-4" /> Download
               </Button>
+              {active === "video" && activeContent && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={anyBusy}
+                    onClick={() => {
+                      downloadTextFile(
+                        `${slugify(campaign.name)}-video-shot-list.md`,
+                        shotListMarkdown(activeContent as VideoContent),
+                      );
+                      toast.success("Video shot list downloaded");
+                    }}
+                  >
+                    <Download className="size-4" /> Download shot list
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={anyBusy}
+                    onClick={() => {
+                      downloadTextFile(
+                        `${slugify(campaign.name)}-video-prompt-pack.md`,
+                        promptPackMarkdown(activeContent as VideoContent),
+                      );
+                      toast.success("Video prompt pack downloaded");
+                    }}
+                  >
+                    <Download className="size-4" /> Download prompt pack
+                  </Button>
+                </>
+              )}
               {isDirty && (
                 <span className="text-xs font-medium text-accent-foreground">Unsaved changes</span>
               )}

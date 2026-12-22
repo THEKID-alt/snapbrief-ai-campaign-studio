@@ -72,6 +72,7 @@ export function promptPackMarkdown(video: VideoContent | null | undefined): stri
   const baseParts: string[] = [];
   if (video.hook) baseParts.push(video.hook);
   if (video.visualDescription) baseParts.push(video.visualDescription);
+  baseParts.push("Do not render text.");
   const basePrompt = baseParts.join(" ") || "Product video";
 
   lines.push("## Google Flow / Veo");

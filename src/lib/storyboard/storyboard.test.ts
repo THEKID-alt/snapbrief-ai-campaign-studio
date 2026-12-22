@@ -90,6 +90,7 @@ test("promptPackMarkdown includes copyable blocks for Google Flow / Veo and Runw
   assert.ok(md.includes("```"));
   assert.ok(md.includes("Open with a close-up of the bottle glistening in sunlight."));
   assert.ok(md.includes("Premium eco bottle on a marble countertop, soft natural lighting."));
+  assert.ok(md.includes("Do not render text."));
 });
 
 test("promptPackMarkdown includes per-scene prompts", () => {
