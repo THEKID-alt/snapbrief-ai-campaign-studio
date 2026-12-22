@@ -97,7 +97,11 @@ test("promptPackMarkdown includes per-scene prompts", () => {
   assert.ok(md.includes("## Per-Scene Prompts"));
   assert.ok(md.includes("### Shot 1"));
   assert.ok(md.includes("### Shot 2"));
-  assert.ok(md.includes("Text: Stay hydrated"));
+  assert.ok(md.includes("Do not render text."));
+  assert.ok(md.includes("Static macro shot"));
+  assert.ok(md.includes("Add in editing: Stay hydrated"));
+  assert.ok(md.includes("Voiceover: Introducing the Aqua Bottle."));
+  assert.ok(!md.includes("Text: Stay hydrated"));
 });
 
 test("promptPackMarkdown handles null and undefined without crashing", () => {

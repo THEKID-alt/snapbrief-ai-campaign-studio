@@ -96,12 +96,21 @@ export function promptPackMarkdown(video: VideoContent | null | undefined): stri
       lines.push("");
       const sceneParts: string[] = [];
       if (scene.visual) sceneParts.push(scene.visual);
-      if (scene.onScreenText) sceneParts.push(`Text: ${scene.onScreenText}`);
+      if (scene.camera) sceneParts.push(scene.camera);
+      sceneParts.push("Do not render text.");
       const scenePrompt = sceneParts.join(" ") || `Shot ${index + 1}`;
       lines.push("```");
       lines.push(scenePrompt);
       lines.push("```");
       lines.push("");
+      if (scene.onScreenText) {
+        lines.push(`Add in editing: ${scene.onScreenText}`);
+        lines.push("");
+      }
+      if (scene.voiceover) {
+        lines.push(`Voiceover: ${scene.voiceover}`);
+        lines.push("");
+      }
     });
   }
 
