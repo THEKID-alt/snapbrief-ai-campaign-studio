@@ -4,11 +4,30 @@ import {
   researchCompetitors,
   MAX_URLS,
   MAX_PAGE_BYTES,
+  FETCH_TIMEOUT_MS,
+  type ResearchDeps,
   type ResearchFact,
+  type ResearchResult,
+  type ResolveHostname,
 } from "./research.server";
 
 const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const ORIGINAL_FETCH = globalThis.fetch;
+const PUBLIC_IPV4 = "93.184.216.34";
+const PUBLIC_IPV6 = "2606:2800:220:1:248:1893:25c8:1946";
+
+const defaultTestResolver: ResolveHostname = async (hostname) => {
+  const host = hostname.toLowerCase().replace(/\.+$/, "");
+  if (host === "example.com" || host.endsWith(".example.com")) return [PUBLIC_IPV4, PUBLIC_IPV6];
+  throw new Error(`unexpected DNS lookup: ${hostname}`);
+};
+
+function runResearch(urls: string[], options: ResearchDeps = {}): Promise<ResearchResult> {
+  return researchCompetitors(urls, {
+    resolveHostname: options.resolveHostname ?? defaultTestResolver,
+    timeoutMs: options.timeoutMs ?? FETCH_TIMEOUT_MS,
+  });
+}
 
 function setupAiEnv(): void {
   delete process.env["GEMINI_API_KEY"];
@@ -78,7 +97,7 @@ test("returns short researched facts with source URLs and drops unfetched facts"
       }
       return null;
     },
-    () => researchCompetitors(["https://example.com/page-a", "https://example.com/page-b"]),
+    () => runResearch(["https://example.com/page-a", "https://example.com/page-b"]),
   );
 
   assert.equal(result.facts.length, 2);
@@ -114,7 +133,7 @@ test("never labels facts as verified", async () => {
       }
       return null;
     },
-    () => researchCompetitors(["https://example.com/page-a"]),
+    () => runResearch(["https://example.com/page-a"]),
   );
 
   for (const f of result.facts) {
@@ -128,8 +147,7 @@ test("rejects non-http/https URLs without fetching them", async () => {
     () => {
       throw new Error("should not fetch");
     },
-    () =>
-      researchCompetitors(["ftp://example.com/x", "file:///etc/passwd", "mailto:test@example.com"]),
+    () => runResearch(["ftp://example.com/x", "file:///etc/passwd", "mailto:test@example.com"]),
   );
 
   assert.equal(result.facts.length, 0);
@@ -156,7 +174,7 @@ test("blocks localhost and private/internal IP addresses", async () => {
       () => {
         throw new Error("should not fetch");
       },
-      () => researchCompetitors([url]),
+      () => runResearch([url]),
     );
 
     assert.equal(result.facts.length, 0);
@@ -178,12 +196,194 @@ test("blocks redirects to private addresses", async () => {
       }
       return null;
     },
-    () => researchCompetitors(["https://example.com/redirect"]),
+    () => runResearch(["https://example.com/redirect"]),
   );
 
   assert.equal(result.fetched.length, 0);
   assert.equal(result.errors.length, 1);
   assert.ok(result.errors[0]!.message.includes("127.0.0.1"));
+});
+
+test("blocks localhost with a trailing dot and *.localhost, *.local and *.internal names", async () => {
+  const blocked = [
+    "http://localhost./",
+    "http://LOCALHOST./",
+    "http://app.localhost/",
+    "http://app.localhost./",
+    "http://foo.local/",
+    "http://foo.internal/",
+  ];
+  for (const url of blocked) {
+    const { result, calls } = await withFetch(
+      () => {
+        throw new Error("should not fetch");
+      },
+      () => runResearch([url]),
+    );
+
+    assert.equal(result.facts.length, 0);
+    assert.equal(result.fetched.length, 0);
+    assert.equal(result.errors.length, 1);
+    assert.equal(calls.length, 0);
+    assert.ok(result.errors[0]!.message.startsWith("Blocked host:"));
+  }
+});
+
+test("blocks IPv6 unique-local and link-local ranges by parsing the address", async () => {
+  const blocked = [
+    "http://[fd12:3456::1]/",
+    "http://[fc00::1]/",
+    "http://[fdff::1]/",
+    "http://[fe80::1]/",
+    "http://[febf::1]/",
+  ];
+  for (const url of blocked) {
+    const { result, calls } = await withFetch(
+      () => {
+        throw new Error("should not fetch");
+      },
+      () => runResearch([url]),
+    );
+
+    assert.equal(result.facts.length, 0);
+    assert.equal(result.fetched.length, 0);
+    assert.equal(result.errors.length, 1);
+    assert.equal(calls.length, 0);
+    assert.ok(result.errors[0]!.message.startsWith("Blocked host:"));
+  }
+});
+
+test("blocks hostnames whose DNS answers include private addresses, including nip.io", async () => {
+  const resolveHostname: ResolveHostname = async (hostname) => {
+    const host = hostname.toLowerCase().replace(/\.+$/, "");
+    if (host === "127.0.0.1.nip.io") return ["127.0.0.1"];
+    if (host === "mixed.example") return [PUBLIC_IPV4, "10.0.0.5"];
+    if (host === "unresolved.test") {
+      throw Object.assign(new Error("dns lookup failed"), { code: "ENOTFOUND" });
+    }
+    return [PUBLIC_IPV4, PUBLIC_IPV6];
+  };
+
+  for (const url of ["http://127.0.0.1.nip.io/", "http://mixed.example/"]) {
+    const { result, calls } = await withFetch(
+      () => {
+        throw new Error("should not fetch");
+      },
+      () => runResearch([url], { resolveHostname }),
+    );
+
+    assert.equal(result.facts.length, 0);
+    assert.equal(result.fetched.length, 0);
+    assert.equal(result.errors.length, 1);
+    assert.ok(result.errors[0]!.message.startsWith("Blocked host:"));
+    assert.equal(calls.length, 0);
+  }
+
+  const unresolved = await withFetch(
+    () => {
+      throw new Error("should not fetch");
+    },
+    () => runResearch(["http://unresolved.test/"], { resolveHostname }),
+  );
+  assert.equal(unresolved.result.fetched.length, 0);
+  assert.ok(unresolved.result.errors[0]!.message.includes("resolution failed"));
+});
+
+test("allows hostnames that resolve only to public A and AAAA addresses", async () => {
+  const resolveHostname: ResolveHostname = async () => [PUBLIC_IPV4, PUBLIC_IPV6];
+  const { result } = await withFetch(
+    (input) => {
+      if (input === "https://public.example/page") {
+        return new Response(html("Public", "Public site content."), {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      }
+      if (input === GATEWAY) {
+        return gatewayResponse([
+          { fact: "Public site content is available.", sourceUrl: "https://public.example/page" },
+        ]);
+      }
+      return null;
+    },
+    () => runResearch(["https://public.example/page"], { resolveHostname }),
+  );
+
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.fetched.length, 1);
+  assert.equal(result.facts.length, 1);
+});
+
+test("resolves and blocks redirect targets before following them", async () => {
+  const resolveHostname: ResolveHostname = async (hostname) => {
+    const host = hostname.toLowerCase().replace(/\.+$/, "");
+    if (host === "example.com") return [PUBLIC_IPV4, PUBLIC_IPV6];
+    if (host === "127.0.0.1.nip.io") return ["127.0.0.1"];
+    return [PUBLIC_IPV4, PUBLIC_IPV6];
+  };
+
+  const cases: Array<[string, string]> = [
+    ["https://example.com/to-nip", "http://127.0.0.1.nip.io/secret"],
+    ["https://example.com/to-localhost", "http://app.localhost./secret"],
+  ];
+
+  for (const [start, location] of cases) {
+    const { result, calls } = await withFetch(
+      (input) =>
+        input === start ? new Response(null, { status: 302, headers: { location } }) : null,
+      () => runResearch([start], { resolveHostname }),
+    );
+
+    assert.equal(result.fetched.length, 0);
+    assert.equal(result.errors.length, 1);
+    assert.ok(result.errors[0]!.message.startsWith("Blocked host:"));
+    assert.equal(calls.length, 1);
+    assert.ok(!calls.includes(location));
+  }
+});
+
+test("keeps the timeout active while reading the response body", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(html("Slow", "Still loading...")));
+    },
+  });
+
+  const { result, calls } = await withFetch(
+    (input) => {
+      if (input === "https://example.com/slow") {
+        return new Response(stream, {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      }
+      if (input === GATEWAY) return gatewayResponse([]);
+      return null;
+    },
+    async () => {
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      const stalled = new Promise<never>((_, reject) => {
+        deadline = setTimeout(
+          () => reject(new Error("stalled body was not stopped in time")),
+          5000,
+        );
+      });
+      try {
+        return await Promise.race([
+          runResearch(["https://example.com/slow"], { timeoutMs: 300 }),
+          stalled,
+        ]);
+      } finally {
+        if (deadline !== undefined) clearTimeout(deadline);
+      }
+    },
+  );
+
+  assert.equal(result.facts.length, 0);
+  assert.equal(result.fetched.length, 0);
+  assert.equal(result.errors.length, 1);
+  assert.ok(/timed out/i.test(result.errors[0]!.message));
+  assert.ok(!calls.includes(GATEWAY));
 });
 
 test("rejects more than 3 URLs", async () => {
@@ -193,12 +393,7 @@ test("rejects more than 3 URLs", async () => {
         throw new Error("should not fetch");
       },
       () =>
-        researchCompetitors([
-          "https://a.com/1",
-          "https://a.com/2",
-          "https://a.com/3",
-          "https://a.com/4",
-        ]),
+        runResearch(["https://a.com/1", "https://a.com/2", "https://a.com/3", "https://a.com/4"]),
     ),
     /Maximum 3 URLs are allowed/,
   );
@@ -214,7 +409,7 @@ test("caps the page size read", async () => {
         headers: { "content-type": "text/html" },
       });
     },
-    () => researchCompetitors(["https://example.com/big"]),
+    () => runResearch(["https://example.com/big"]),
   );
 
   assert.equal(result.fetched.length, 1);
@@ -229,7 +424,7 @@ test("returns empty facts when nothing is fetchable", async () => {
     () => {
       throw new Error("should not fetch");
     },
-    () => researchCompetitors(["http://127.0.0.1/"]),
+    () => runResearch(["http://127.0.0.1/"]),
   );
 
   assert.equal(result.facts.length, 0);
@@ -250,7 +445,7 @@ test("returns empty facts when the AI returns nothing", async () => {
       }
       return null;
     },
-    () => researchCompetitors(["https://example.com/page-a"]),
+    () => runResearch(["https://example.com/page-a"]),
   );
 
   assert.equal(result.facts.length, 0);
