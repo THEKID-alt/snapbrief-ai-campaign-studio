@@ -182,10 +182,13 @@ test("Cloudflare preferred when both vars set; success returns JPEG base64", asy
   assert.equal(image.model, "@cf/black-forest-labs/flux-1-schnell");
   assert.equal(image.notice, undefined);
 
-  // Request shape matches the documented REST call.
+  // Request URL matches the documented REST call exactly: the model ID keeps
+  // its literal "@cf/..." path (no percent-encoding of "@" or "/").
   assert.ok(lastRequest);
-  assert.ok(lastRequest.url.includes(`/accounts/${DUMMY_ACCOUNT}/ai/run/`));
-  assert.ok(lastRequest.url.includes(encodeURIComponent("@cf/black-forest-labs/flux-1-schnell")));
+  assert.equal(
+    lastRequest.url,
+    `https://api.cloudflare.com/client/v4/accounts/${DUMMY_ACCOUNT}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+  );
   assert.equal(lastRequest.headers["Authorization"], `Bearer ${DUMMY_TOKEN}`);
   const body = JSON.parse(lastRequest.body) as { prompt?: string };
   assert.ok(body.prompt?.includes("a product photo"));
@@ -285,5 +288,8 @@ test("SNAPBRIEF_CLOUDFLARE_IMAGE_MODEL overrides the Cloudflare model", async ()
 
   const image = await generateImage({ prompt: "a product photo" });
   assert.equal(image.model, "@cf/custom/test-model");
-  assert.ok(lastRequest?.url.includes(encodeURIComponent("@cf/custom/test-model")));
+  assert.equal(
+    lastRequest?.url,
+    `https://api.cloudflare.com/client/v4/accounts/${DUMMY_ACCOUNT}/ai/run/@cf/custom/test-model`,
+  );
 });

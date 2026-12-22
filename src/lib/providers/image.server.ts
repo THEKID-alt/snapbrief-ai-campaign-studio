@@ -133,8 +133,11 @@ async function generateViaCloudflare(
       ? `The configured image model (Cloudflare FLUX.1 [schnell]) is text-to-image only, so ${referenceCount} reference image${referenceCount === 1 ? "" : "s"} were not used for this generation.`
       : undefined;
 
+  // Cloudflare's REST docs use the model ID as a literal path segment
+  // ("/ai/run/@cf/black-forest-labs/flux-1-schnell") — the "@" and the
+  // slashes inside it must NOT be percent-encoded.
   const response = await fetchJsonWithRetry(
-    `${CLOUDFLARE_RUN_ENDPOINT(accountId)}/${encodeURIComponent(model)}`,
+    `${CLOUDFLARE_RUN_ENDPOINT(accountId)}/${model}`,
     { Authorization: `Bearer ${token}` },
     { prompt: instruction.slice(0, CLOUDFLARE_PROMPT_MAX_LENGTH) },
     IMAGE_TIMEOUT_MS,
