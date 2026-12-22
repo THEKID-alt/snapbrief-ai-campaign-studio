@@ -44,7 +44,7 @@ const env = (name: string): string | undefined => {
  * workspace.
  */
 export const GEMINI_TEXT_MODEL = "google/gemini-3.5-flash";
-export const GEMINI_TEXT_MODEL_DIRECT = "gemini-3.5-flash";
+export const GEMINI_TEXT_MODEL_DIRECT = "gemini-3.5-flash-lite";
 export const GEMINI_IMAGE_MODEL = "google/gemini-3-pro-image";
 export const VEO_MODEL = "google/veo-3.1-lite";
 export const RUNWAY_MODEL = "gen4_turbo";
