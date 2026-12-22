@@ -368,7 +368,7 @@ function StudioPage() {
                       <Button asChild size="sm" variant="ghost">
                         <a
                           href={asset.url}
-                          download={`${asset.name}.png`}
+                          download={`${asset.name}.${asset.mime_type === "image/jpeg" ? "jpg" : "png"}`}
                           target="_blank"
                           rel="noreferrer"
                         >
