@@ -117,7 +117,8 @@ export const createAssetSlot = createServerFn({ method: "POST" })
 
 /**
  * Real image generation: writes/refines the prompt with the director, calls the
- * configured Gemini image model, stores the PNG privately and records the job.
+ * configured image provider (Cloudflare Workers AI FLUX or the Lovable gateway
+ * Gemini model), stores the image privately and records the job.
  */
 export const generateAssetImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -134,7 +135,7 @@ export const generateAssetImage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { imageProviderConfigured, generateImage, base64ToBytes } =
+    const { imageProviderConfigured, resolveImageProvider, generateImage, base64ToBytes } =
       await import("./providers/image.server");
     const { campaignContext, loadProductImages } = await import("./ai/context.server");
     const { writeMediaPrompt } = await import("./ai/director.server");
@@ -142,9 +143,10 @@ export const generateAssetImage = createServerFn({ method: "POST" })
 
     if (!imageProviderConfigured()) {
       throw new Error(
-        "NOT CONFIGURED: image generation is unavailable. Add LOVABLE_API_KEY (or GEMINI_API_KEY for direct access) in Project Settings → Secrets.",
+        "NOT CONFIGURED: image generation is unavailable. Add LOVABLE_API_KEY, or both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, in Project Settings → Secrets.",
       );
     }
+    const imageProviderKind = resolveImageProvider() ?? "unknown";
 
     const { data: source, error: loadError } = await supabase
       .from("campaign_assets")
@@ -196,7 +198,7 @@ export const generateAssetImage = createServerFn({ method: "POST" })
       await supabase.from("provider_usage_events").insert({
         user_id: userId,
         campaign_id: source.campaign_id,
-        provider: "lovable-gateway",
+        provider: imageProviderKind,
         kind: "image",
         status: "failed",
         error: message,
@@ -229,7 +231,10 @@ export const generateAssetImage = createServerFn({ method: "POST" })
       });
 
       const bytes = base64ToBytes(image.base64);
-      const path = `${userId}/${source.campaign_id}/${targetId}.png`;
+      // Cloudflare FLUX returns JPEG; the gateway returns PNG. Keep the stored
+      // file extension consistent with the actual mime type.
+      const extension = image.mimeType === "image/jpeg" ? "jpg" : "png";
+      const path = `${userId}/${source.campaign_id}/${targetId}.${extension}`;
       const { error: uploadError } = await supabase.storage
         .from(ASSET_BUCKET)
         .upload(path, bytes, { contentType: image.mimeType, upsert: true });
@@ -266,7 +271,13 @@ export const generateAssetImage = createServerFn({ method: "POST" })
         .from(ASSET_BUCKET)
         .createSignedUrl(path, 60 * 60);
 
-      return { id: targetId, url: signed?.signedUrl ?? null, model: image.model, prompt };
+      return {
+        id: targetId,
+        url: signed?.signedUrl ?? null,
+        model: image.model,
+        prompt,
+        notice: image.notice ?? null,
+      };
     } catch (error) {
       return await fail(aiErrorMessage(error));
     }

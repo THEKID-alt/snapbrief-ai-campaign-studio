@@ -127,9 +127,13 @@ function StudioPage() {
       }),
     onMutate: (vars) => setBusyId(vars.assetId),
     onSettled: () => setBusyId(null),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await refresh();
-      toast.success("Image generated");
+      if (result?.notice) {
+        toast.success("Image generated", { description: result.notice });
+      } else {
+        toast.success("Image generated");
+      }
     },
     onError: fail("Image generation failed"),
   });
@@ -196,8 +200,8 @@ function StudioPage() {
         <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
           <p className="text-sm font-semibold text-destructive">Image generation: NOT CONFIGURED</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Add {imageProvider?.requiredSecrets.join(" or ") ?? "LOVABLE_API_KEY"} in Project
-            Settings → Secrets. SnapBrief will never show a fabricated image.
+            Add LOVABLE_API_KEY, or both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, in
+            Project Settings → Secrets. SnapBrief will never show a fabricated image.
           </p>
         </div>
       )}
