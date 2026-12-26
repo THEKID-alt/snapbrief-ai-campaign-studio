@@ -40,6 +40,14 @@ import { countSectionAssets, getMissingSections } from "@/lib/channels/registry"
 import { getProviderStatus } from "@/lib/director.functions";
 import { clearSubmittedDraft } from "@/lib/draft-save";
 import {
+  buildCalendar,
+  calendarToCsv,
+  calendarToMarkdown,
+  downloadCalendar,
+  formatDate,
+  type SectionInput,
+} from "@/lib/calendar/calendar";
+import {
   campaignToMarkdown,
   copyToClipboard,
   downloadTextFile,
@@ -116,6 +124,7 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   const [creativeBibleDirty, setCreativeBibleDirty] = useState(false);
   const [sectionImproving, setSectionImproving] = useState(false);
   const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
+  const [calendarStartDate, setCalendarStartDate] = useState<Date>(new Date());
   const [generationError, setGenerationError] = useState<{
     action: string;
     message: string;
@@ -138,6 +147,11 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
   const isDirty = drafts[active] !== undefined;
   const dirtySections = SECTION_TYPES.filter((type) => drafts[type] !== undefined);
   const hasAnyUnsaved = dirtySections.length > 0 || creativeBibleDirty;
+  const calendarKinds: SectionType[] = ["social", "email", "ads", "video"];
+  const hasCalendarContent = calendarKinds.some((type) => {
+    const c = drafts[type] ?? sectionByType.get(type)?.content;
+    return c !== undefined && c !== null;
+  });
   const missingSections = getMissingSections(sections.map((s) => s.section_type));
 
   const navigationBlocker = useBlocker({
@@ -378,6 +392,18 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
       ),
     );
     toast.success("Campaign exported");
+  };
+
+  const downloadCampaignCalendar = () => {
+    if (!calendarStartDate) return;
+    const entries = buildCalendar(sections as unknown as SectionInput[], calendarStartDate);
+    if (entries.length === 0) {
+      toast.error("No content to schedule");
+      return;
+    }
+    const base = `${slugify(campaign.name)}-calendar`;
+    downloadCalendar(base, calendarToMarkdown(entries, campaign.name), calendarToCsv(entries));
+    toast.success("Calendar downloaded");
   };
 
   const copySection = async () => {
@@ -756,6 +782,28 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
               {isDirty && (
                 <span className="text-xs font-medium text-accent-foreground">Unsaved changes</span>
               )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">Calendar start date</span>
+              <input
+                id="calendar-start-date"
+                type="date"
+                value={formatDate(calendarStartDate)}
+                onChange={(e) => {
+                  const next = new Date(e.target.value);
+                  if (!isNaN(next.getTime())) setCalendarStartDate(next);
+                }}
+                className="border border-input bg-background rounded-md px-2 py-1 text-sm"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={downloadCampaignCalendar}
+                disabled={!hasCalendarContent}
+              >
+                <Download className="size-4" /> Download calendar
+              </Button>
             </div>
 
             {activeSection && (
