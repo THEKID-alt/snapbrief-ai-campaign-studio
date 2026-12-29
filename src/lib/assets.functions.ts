@@ -2,6 +2,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isOwnedStoragePath } from "./campaign-ownership";
 
 /**
  * Creative Studio asset layer: real generation jobs, private storage, signed
@@ -281,6 +282,164 @@ export const generateAssetImage = createServerFn({ method: "POST" })
     } catch (error) {
       return await fail(aiErrorMessage(error));
     }
+  });
+
+/* ---------------- User uploads (finished images and videos) ---------------- */
+
+/**
+ * Upload policy for finished assets the user brings themselves. The client
+ * checks type and size for fast feedback, but the server re-validates
+ * everything — campaign ownership, storage-path ownership, allowed file type
+ * and the file's real size in storage — before a row is written. Uploads are
+ * always labelled `provider: "user-upload"` so they are never mistaken for
+ * AI-generated media.
+ */
+export const UPLOAD_ALLOWED_MIME_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "video/mp4",
+  "video/webm",
+] as const;
+
+/** App-level size caps in bytes, enforced server-side. */
+export const UPLOAD_MAX_BYTES = { image: 25 * 1024 * 1024, video: 100 * 1024 * 1024 } as const;
+
+export type UploadKind = "image" | "video";
+
+/** Maps an allowed MIME type to an asset kind. Null when the type is not allowed. */
+export function uploadKindFor(mimeType: string): UploadKind | null {
+  if (mimeType === "image/png" || mimeType === "image/jpeg" || mimeType === "image/webp") {
+    return "image";
+  }
+  if (mimeType === "video/mp4" || mimeType === "video/webm") return "video";
+  return null;
+}
+
+export type UploadValidation =
+  | { ok: true; kind: UploadKind }
+  | { ok: false; error: string };
+
+/** Pure checks: storage-path ownership, allowed file type, claimed size. */
+export function validateUploadedAsset(args: {
+  storagePath: string;
+  userId: string;
+  mimeType: string;
+  claimedSizeBytes: number;
+}): UploadValidation {
+  if (!isOwnedStoragePath(args.storagePath, args.userId)) {
+    return { ok: false, error: "Invalid storage path for this account." };
+  }
+  const kind = uploadKindFor(args.mimeType);
+  if (!kind) {
+    return {
+      ok: false,
+      error: `Unsupported file type "${args.mimeType}". Upload a PNG, JPEG or WebP image, or an MP4 or WebM video.`,
+    };
+  }
+  if (!Number.isFinite(args.claimedSizeBytes) || args.claimedSizeBytes <= 0) {
+    return { ok: false, error: "The file is empty or its size could not be determined." };
+  }
+  const maxBytes = UPLOAD_MAX_BYTES[kind];
+  if (args.claimedSizeBytes > maxBytes) {
+    return {
+      ok: false,
+      error: `This ${kind} is larger than the ${Math.round(maxBytes / (1024 * 1024))} MB limit.`,
+    };
+  }
+  return { ok: true, kind };
+}
+
+/** Strips characters that must never appear in a stored display name. */
+export function sanitizeUploadName(fileName: string): string {
+  const cleaned = fileName.replace(/[/\\<>:"|?*\u0000-\u001F]/g, "_").trim();
+  return (cleaned || "Uploaded asset").slice(0, 160);
+}
+
+/**
+ * Records a file that the client already uploaded through the user's own
+ * storage session into the campaign's asset list. Verifies campaign ownership,
+ * path ownership, file type and the file's real size in storage before writing
+ * the row. Never fabricates content — if verification fails, nothing is saved.
+ */
+export const registerUploadedAsset = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        campaignId: z.string().uuid(),
+        storagePath: z.string().min(3).max(512),
+        fileName: z.string().min(1).max(200),
+        mimeType: z.string().max(120),
+        sizeBytes: z.number().int().nonnegative(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    // 1. The campaign must exist and belong to this user.
+    const { data: campaign, error: campaignError } = await supabase
+      .from("campaigns")
+      .select("id")
+      .eq("id", data.campaignId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (campaignError) throw new Error(campaignError.message);
+    if (!campaign) throw new Error("Campaign not found");
+
+    // 2. Path ownership, allowed file type and claimed size.
+    const check = validateUploadedAsset({
+      storagePath: data.storagePath,
+      userId,
+      mimeType: data.mimeType,
+      claimedSizeBytes: data.sizeBytes,
+    });
+    if (!check.ok) throw new Error(check.error);
+
+    // 3. Confirm the object really exists in storage and use its real size.
+    const separator = data.storagePath.lastIndexOf("/");
+    const folder = data.storagePath.slice(0, separator);
+    const objectName = data.storagePath.slice(separator + 1);
+    const { data: objects, error: listError } = await supabase.storage
+      .from(ASSET_BUCKET)
+      .list(folder, { search: objectName, limit: 50 });
+    if (listError) {
+      throw new Error(`Could not verify the uploaded file: ${listError.message}`);
+    }
+    const object = objects?.find((candidate) => candidate.name === objectName);
+    if (!object) {
+      throw new Error("The uploaded file was not found in storage. Please upload it again.");
+    }
+    const realSize =
+      typeof object.metadata?.size === "number" ? object.metadata.size : data.sizeBytes;
+    const maxBytes = UPLOAD_MAX_BYTES[check.kind];
+    if (realSize > maxBytes) {
+      throw new Error(
+        `The uploaded file is larger than the ${Math.round(maxBytes / (1024 * 1024))} MB ${check.kind} limit.`,
+      );
+    }
+
+    // 4. Write the row — clearly labelled as a user upload, never AI-generated.
+    const { data: row, error: insertError } = await supabase
+      .from("campaign_assets")
+      .insert({
+        campaign_id: data.campaignId,
+        user_id: userId,
+        kind: check.kind,
+        purpose: "upload",
+        name: sanitizeUploadName(data.fileName),
+        status: "ready",
+        provider: "user-upload",
+        storage_path: data.storagePath,
+        mime_type: data.mimeType,
+        size_bytes: realSize,
+        metadata: { source: "user-upload", original_name: data.fileName } as NonNullable<Json>,
+      })
+      .select("id")
+      .single();
+    if (insertError) throw new Error(insertError.message);
+    return { id: row.id, kind: check.kind };
   });
 
 export const deleteAsset = createServerFn({ method: "POST" })

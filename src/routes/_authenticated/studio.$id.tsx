@@ -11,11 +11,13 @@ import {
   deleteAsset,
   generateAssetImage,
   listCampaignAssets,
+  registerUploadedAsset,
   setAssetSelected,
   syncPlannedAssets,
 } from "@/lib/assets.functions";
 import { getProviderStatus } from "@/lib/director.functions";
 import { getProfile } from "@/lib/profile.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -28,8 +30,9 @@ import {
   RefreshCw,
   Sparkles,
   Trash2,
+  Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/studio/$id")({
@@ -52,6 +55,29 @@ export const Route = createFileRoute("/_authenticated/studio/$id")({
 const CATEGORIES = ["Images", "Videos", "Audio", "Social", "Copy"] as const;
 type Category = (typeof CATEGORIES)[number];
 
+/**
+ * Client-side mirror of the server upload policy in assets.functions.ts.
+ * The server re-validates type and size independently — these checks exist
+ * only to fail fast with a clear message.
+ */
+const UPLOAD_ACCEPTED = ["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"];
+const UPLOAD_MAX_BYTES = { image: 25 * 1024 * 1024, video: 100 * 1024 * 1024 };
+
+function uploadExtension(mimeType: string | null): string {
+  switch (mimeType) {
+    case "image/jpeg":
+      return "jpg";
+    case "image/webp":
+      return "webp";
+    case "video/mp4":
+      return "mp4";
+    case "video/webm":
+      return "webm";
+    default:
+      return "png";
+  }
+}
+
 function StudioPage() {
   const { id } = Route.useParams();
   const { user } = useAuth();
@@ -65,6 +91,7 @@ function StudioPage() {
   const generate = useServerFn(generateAssetImage);
   const remove = useServerFn(deleteAsset);
   const select = useServerFn(setAssetSelected);
+  const registerUpload = useServerFn(registerUploadedAsset);
 
   const assetsQuery = useQuery({
     queryKey: ["assets", id],
@@ -77,6 +104,8 @@ function StudioPage() {
   const [newName, setNewName] = useState("");
   const [newPurpose, setNewPurpose] = useState("hero");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
   const imageProvider = (providerQuery.data ?? []).find((p) => p.id === "image");
   const imageConfigured = Boolean(imageProvider?.configured);
@@ -87,6 +116,66 @@ function StudioPage() {
   };
   const fail = (label: string) => (error: Error) =>
     toast.error(label, { description: error.message });
+
+  /**
+   * Uploads a finished image or video through the user's own storage session
+   * (RLS-scoped to their folder) and registers it on the campaign. The server
+   * re-validates ownership, type and size; errors are always surfaced.
+   */
+  const handleUploadFile = async (file: File) => {
+    if (uploading || !user) return;
+    if (!UPLOAD_ACCEPTED.includes(file.type)) {
+      toast.error("Unsupported file type", {
+        description: `${file.name}: upload a PNG, JPEG or WebP image, or an MP4 or WebM video.`,
+      });
+      return;
+    }
+    const maxBytes = file.type.startsWith("image/")
+      ? UPLOAD_MAX_BYTES.image
+      : UPLOAD_MAX_BYTES.video;
+    if (file.size === 0) {
+      toast.error("Empty file", { description: `${file.name} has no content to upload.` });
+      return;
+    }
+    if (file.size > maxBytes) {
+      toast.error("File too large", {
+        description: `${file.name} is larger than the ${Math.round(maxBytes / (1024 * 1024))} MB limit.`,
+      });
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${user.id}/uploads/${crypto.randomUUID()}-${safeName}`;
+      const { error: uploadError } = await supabase.storage
+        .from("campaign-assets")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) {
+        toast.error("Could not upload the file", { description: uploadError.message });
+        return;
+      }
+      const registered = await registerUpload({
+        data: {
+          campaignId: id,
+          storagePath: path,
+          fileName: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+        },
+      });
+      await refresh();
+      toast.success(registered.kind === "video" ? "Video added" : "Image added", {
+        description: "Stored privately in this campaign and labelled as a user upload, not AI-generated.",
+      });
+    } catch (error) {
+      toast.error("Could not add the upload", {
+        description: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const syncMutation = useMutation({
     mutationFn: () => sync({ data: { campaignId: id } }),
@@ -179,21 +268,48 @@ function StudioPage() {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Creative Studio</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Every asset here is real: generated server-side and stored in your private bucket.
+            Every asset here is real: AI-generated or uploaded by you, stored in your private
+            bucket. Uploads are always labelled as user uploads.
           </p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => syncMutation.mutate()}
-          disabled={syncMutation.isPending}
-        >
-          {syncMutation.isPending ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Plus className="size-4" />
-          )}
-          Import planned assets
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={uploadInputRef}
+            type="file"
+            accept={UPLOAD_ACCEPTED.join(",")}
+            className="sr-only"
+            aria-label="Upload a finished image or video"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void handleUploadFile(file);
+              event.target.value = "";
+            }}
+          />
+          <Button
+            variant="outline"
+            onClick={() => uploadInputRef.current?.click()}
+            disabled={uploading || !user}
+          >
+            {uploading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Upload className="size-4" />
+            )}
+            {uploading ? "Uploading" : "Upload file"}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => syncMutation.mutate()}
+            disabled={syncMutation.isPending}
+          >
+            {syncMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Plus className="size-4" />
+            )}
+            Import planned assets
+          </Button>
+        </div>
       </header>
 
       {!imageConfigured && (
@@ -252,17 +368,20 @@ function StudioPage() {
         </div>
       )}
 
-      {category === "Copy" || category === "Videos" || category === "Audio" ? (
+      {category === "Copy" ||
+      ((category === "Videos" || category === "Audio") && visible.length === 0) ? (
         <div className="card-surface mt-4 p-8 text-center">
           <p className="text-sm font-semibold">
             {category === "Copy"
               ? "Campaign copy lives in the workspace"
-              : `${category}: not generated yet`}
+              : `${category}: nothing here yet`}
           </p>
           <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">
             {category === "Copy"
               ? "Strategy, ads, social, email, video script and landing copy are edited and exported in the campaign workspace."
-              : "Real generation for this asset type is not wired up in this build, so nothing is faked here. Any planned items still appear with their status below."}
+              : category === "Videos"
+                ? "AI video generation is not wired up in this build, so no video is produced here — nothing is faked. You can upload your own finished video (MP4 or WebM) with the Upload button; it is labelled as a user upload, never as AI-generated."
+                : "Real generation for this asset type is not wired up in this build, so nothing is faked here. Any planned items still appear with their status below."}
           </p>
           {category === "Copy" && (
             <Button asChild className="mt-4" variant="outline">
@@ -294,12 +413,22 @@ function StudioPage() {
               <article key={asset.id} className="card-surface flex flex-col overflow-hidden">
                 <div className="flex aspect-square items-center justify-center bg-secondary">
                   {asset.url && asset.status === "ready" ? (
-                    <img
-                      src={asset.url}
-                      alt={asset.name}
-                      loading="lazy"
-                      className="size-full object-cover"
-                    />
+                    asset.kind === "video" ? (
+                      <video
+                        src={asset.url}
+                        controls
+                        preload="metadata"
+                        aria-label={asset.name}
+                        className="size-full bg-black object-contain"
+                      />
+                    ) : (
+                      <img
+                        src={asset.url}
+                        alt={asset.name}
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    )
                   ) : busy ? (
                     <Loader2 className="size-6 animate-spin text-muted-foreground" />
                   ) : (
@@ -322,6 +451,14 @@ function StudioPage() {
                     {asset.aspect_ratio ? ` · ${asset.aspect_ratio}` : ""}
                     {asset.model ? ` · ${asset.model}` : ""}
                   </p>
+                  {asset.provider === "user-upload" && (
+                    <Badge
+                      variant="outline"
+                      className="w-fit border-border bg-secondary text-muted-foreground"
+                    >
+                      <Upload className="size-3" /> User upload — not AI generated
+                    </Badge>
+                  )}
                   {asset.is_selected && (
                     <Badge
                       variant="outline"
@@ -331,7 +468,8 @@ function StudioPage() {
                     </Badge>
                   )}
                   <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                    {asset.kind === "image" && (
+                    {/* AI generation never overwrites a user's own upload. */}
+                    {asset.kind === "image" && asset.provider !== "user-upload" && (
                       <>
                         <Button
                           size="sm"
@@ -368,7 +506,7 @@ function StudioPage() {
                       <Button asChild size="sm" variant="ghost">
                         <a
                           href={asset.url}
-                          download={`${asset.name}.${asset.mime_type === "image/jpeg" ? "jpg" : "png"}`}
+                          download={`${asset.name}.${uploadExtension(asset.mime_type)}`}
                           target="_blank"
                           rel="noreferrer"
                         >
