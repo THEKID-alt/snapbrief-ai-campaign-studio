@@ -69,9 +69,9 @@ test("buildCalendar spreads content across 14 days", () => {
   assert.equal(entries.length, 6); // 2 social + 1 email + 2 ads + 1 video
   assert.equal(entries[0]!.day, 1);
   assert.equal(entries[0]!.date, "2026-01-05");
-  assert.equal(entries[1]!.day, 2);
-  assert.equal(entries[1]!.date, "2026-01-06");
-  assert.equal(entries[entries.length - 1]!.day, 6);
+  assert.equal(entries[1]!.day, 3);
+  assert.equal(entries[1]!.date, "2026-01-07");
+  assert.equal(entries[entries.length - 1]!.day, 12);
   assert.ok(entries.every((e) => e.day >= 1 && e.day <= CALENDAR_DAYS));
 });
 
@@ -153,4 +153,19 @@ test("calendarToCSV protects against formula injection", () => {
   assert.ok(!csv.startsWith('=1+1'));
   assert.ok(csv.includes('"\t+100"'));
   assert.ok(!csv.includes(',+100'));
+});
+
+test("calendarToCSV treats carriage-return-leading cells as formula risks", () => {
+  const crSocial: CampaignSection = {
+    ...socialSection,
+    content: {
+      posts: [{ platform: "X", hook: "\r=evil", content: "body", hashtags: "", notes: "" }],
+    },
+  };
+  const entries = buildCalendar([crSocial], start);
+  const csv = calendarToCsv(entries);
+  // The cell must be quoted with a leading tab so the CR-prefixed formula cannot execute
+  assert.ok(csv.includes('"\t'));
+  assert.ok(!csv.includes(",\r=evil"));
+  assert.ok(!csv.startsWith("\r=evil"));
 });

@@ -396,7 +396,11 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
 
   const downloadCampaignCalendar = () => {
     if (!calendarStartDate) return;
-    const entries = buildCalendar(sections as unknown as SectionInput[], calendarStartDate);
+    const calendarSections = SECTION_TYPES.map((type) => ({
+      section_type: type,
+      content: drafts[type] ?? sectionByType.get(type)?.content,
+    }));
+    const entries = buildCalendar(calendarSections as unknown as SectionInput[], calendarStartDate);
     if (entries.length === 0) {
       toast.error("No content to schedule");
       return;

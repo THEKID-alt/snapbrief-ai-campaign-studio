@@ -104,8 +104,14 @@ function collectRawItems(
 export function buildCalendar(sections: SectionInput[], startDate: Date): CalendarEntry[] {
   const items = collectRawItems(sections);
   const entries: CalendarEntry[] = [];
+  if (items.length === 0) return entries;
   items.forEach((item, index) => {
-    const offset = index % CALENDAR_DAYS;
+    let offset: number;
+    if (items.length <= CALENDAR_DAYS) {
+      offset = Math.floor((index * CALENDAR_DAYS) / items.length);
+    } else {
+      offset = index % CALENDAR_DAYS;
+    }
     entries.push({
       day: offset + 1,
       date: formatDate(addDays(startDate, offset)),
@@ -155,7 +161,7 @@ export function calendarToMarkdown(entries: CalendarEntry[], campaignName: strin
   return lines.join("\n");
 }
 
-const FORMULA_PREFIXES = ["=", "+", "-", "@", "\t"];
+const FORMULA_PREFIXES = ["=", "+", "-", "@", "\t", "\r"];
 
 function escapeCsvCell(value: unknown): string {
   if (value === undefined || value === null) return "";
