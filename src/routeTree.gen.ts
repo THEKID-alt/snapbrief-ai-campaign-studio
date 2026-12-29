@@ -16,6 +16,7 @@ import { Route as AuthenticatedBrandKitRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedBusinessTwinRouteImport } from './routes/_authenticated/business-twin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProvidersRouteImport } from './routes/_authenticated/providers'
+import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedBuilderIdRouteImport } from './routes/_authenticated/builder.$id'
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
@@ -59,6 +60,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedProvidersRoute = AuthenticatedProvidersRouteImport.update({
   id: '/providers',
   path: '/providers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedResearchRoute = AuthenticatedResearchRouteImport.update({
+  id: '/research',
+  path: '/research',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/providers': typeof AuthenticatedProvidersRoute
+  '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/providers': typeof AuthenticatedProvidersRoute
+  '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/_authenticated/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/providers': typeof AuthenticatedProvidersRoute
+  '/_authenticated/research': typeof AuthenticatedResearchRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
@@ -173,6 +182,7 @@ export interface FileRouteTypes {
     | '/business-twin'
     | '/dashboard'
     | '/providers'
+    | '/research'
     | '/settings'
     | '/builder/$id'
     | '/campaigns/$id'
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/business-twin'
     | '/dashboard'
     | '/providers'
+    | '/research'
     | '/settings'
     | '/builder/$id'
     | '/campaigns/$id'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/_authenticated/business-twin'
     | '/_authenticated/dashboard'
     | '/_authenticated/providers'
+    | '/_authenticated/research'
     | '/_authenticated/settings'
     | '/_authenticated/builder/$id'
     | '/_authenticated/campaigns/$id'
@@ -274,6 +286,13 @@ declare module '@tanstack/react-router' {
       path: '/providers'
       fullPath: '/providers'
       preLoaderRoute: typeof AuthenticatedProvidersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/research': {
+      id: '/_authenticated/research'
+      path: '/research'
+      fullPath: '/research'
+      preLoaderRoute: typeof AuthenticatedResearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -347,6 +366,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBusinessTwinRoute: typeof AuthenticatedBusinessTwinRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedProvidersRoute: typeof AuthenticatedProvidersRoute
+  AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedBuilderIdRoute: typeof AuthenticatedBuilderIdRoute
   AuthenticatedCampaignsIdRoute: typeof AuthenticatedCampaignsIdRoute
@@ -363,6 +383,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBusinessTwinRoute: AuthenticatedBusinessTwinRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedProvidersRoute: AuthenticatedProvidersRoute,
+  AuthenticatedResearchRoute: AuthenticatedResearchRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedBuilderIdRoute: AuthenticatedBuilderIdRoute,
   AuthenticatedCampaignsIdRoute: AuthenticatedCampaignsIdRoute,
