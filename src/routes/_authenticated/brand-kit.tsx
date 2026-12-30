@@ -74,7 +74,7 @@ function BrandKitPage() {
             yourself. Changes apply to future generations, not to already-generated content.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setForm(initial)} disabled={!dirty}>
             <RotateCcw className="size-4" /> Reset
           </Button>
@@ -95,9 +95,20 @@ function BrandKitPage() {
           <Skeleton className="h-64 rounded-2xl" />
         </div>
       ) : kitQuery.isError ? (
-        <p className="mt-8 text-sm text-destructive">
-          {(kitQuery.error as Error).message || "Could not load your Brand Kit."}
-        </p>
+        <div role="alert" className="card-surface mt-8 space-y-4 p-6">
+          <p className="text-sm text-destructive">
+            {kitQuery.error instanceof Error
+              ? kitQuery.error.message
+              : "Could not load your Brand Kit."}
+          </p>
+          <Button
+            variant="outline"
+            disabled={kitQuery.isFetching}
+            onClick={() => kitQuery.refetch()}
+          >
+            {kitQuery.isFetching ? "Retrying..." : "Try again"}
+          </Button>
+        </div>
       ) : (
         <>
           <div className="card-surface mt-8 grid gap-5 p-5 md:grid-cols-2">
@@ -176,14 +187,14 @@ function BrandKitPage() {
               onChange={(next) => set("colors", next.slice(0, 8))}
               hint="One per line, e.g. #101828 or 'warm amber'. Max 8."
             />
-            <div className="flex flex-wrap items-start gap-2 pt-8">
+            <div className="flex flex-wrap items-start gap-2 pt-2 md:pt-8">
               {form.colors.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No colours yet.</p>
               ) : (
                 form.colors.map((color) => (
                   <span
                     key={color}
-                    className="flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs"
+                    className="flex max-w-full items-center gap-2 break-all rounded-full border border-border px-3 py-1 text-xs"
                   >
                     <span
                       aria-hidden

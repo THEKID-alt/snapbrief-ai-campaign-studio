@@ -95,12 +95,16 @@ function SettingsPage() {
             <Skeleton className="h-64 rounded-2xl" />
           </div>
         ) : profileQuery.isError || !profileQuery.data ? (
-          <div role="alert" className="mt-8 space-y-4">
+          <div role="alert" className="card-surface mt-8 space-y-4 p-6">
             <p className="text-sm text-destructive">
               Settings could not load. Your saved details have not been changed.
             </p>
-            <Button variant="outline" onClick={() => profileQuery.refetch()}>
-              Try again
+            <Button
+              variant="outline"
+              disabled={profileQuery.isFetching}
+              onClick={() => profileQuery.refetch()}
+            >
+              {profileQuery.isFetching ? "Retrying..." : "Try again"}
             </Button>
           </div>
         ) : (
@@ -121,7 +125,7 @@ function SettingsPage() {
               />
               <div className="rounded-lg bg-secondary px-4 py-3 text-sm">
                 <span className="text-muted-foreground">Email</span>
-                <p className="font-medium">{user?.email}</p>
+                <p className="break-all font-medium">{user?.email}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg bg-secondary px-4 py-3 text-sm">

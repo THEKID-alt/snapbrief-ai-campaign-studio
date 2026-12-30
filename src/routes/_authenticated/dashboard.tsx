@@ -172,7 +172,7 @@ function Dashboard() {
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          <div className="relative min-w-56 flex-1">
+          <div className="relative w-full min-w-0 sm:min-w-56 sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -182,7 +182,7 @@ function Dashboard() {
               aria-label="Search campaigns"
             />
           </div>
-          <div className="flex gap-1 rounded-lg border border-border bg-card p-1">
+          <div className="flex w-full flex-wrap gap-1 rounded-lg border border-border bg-card p-1 sm:w-auto">
             {STATUS_FILTERS.map((option) => (
               <button
                 key={option}
@@ -209,12 +209,20 @@ function Dashboard() {
               ))}
             </div>
           ) : campaignsQuery.isError ? (
-            <div className="card-surface p-8 text-center">
+            <div role="alert" className="card-surface p-8 text-center">
               <p className="text-sm text-muted-foreground">
-                We couldn't load your campaigns. {(campaignsQuery.error as Error).message}
+                We couldn't load your campaigns.{" "}
+                {campaignsQuery.error instanceof Error
+                  ? campaignsQuery.error.message
+                  : "Please try again."}
               </p>
-              <Button className="mt-4" variant="outline" onClick={() => campaignsQuery.refetch()}>
-                Try again
+              <Button
+                className="mt-4"
+                variant="outline"
+                disabled={campaignsQuery.isFetching}
+                onClick={() => campaignsQuery.refetch()}
+              >
+                {campaignsQuery.isFetching ? "Retrying..." : "Try again"}
               </Button>
             </div>
           ) : filtered.length === 0 ? (
@@ -255,7 +263,10 @@ function Dashboard() {
               {filtered.map((campaign) => {
                 const product = campaign.product as { name?: string; brandName?: string } | null;
                 return (
-                  <div key={campaign.id} className="card-surface hover-lift flex flex-col p-5">
+                  <div
+                    key={campaign.id}
+                    className="card-surface hover-lift flex min-w-0 flex-col p-5"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
@@ -325,11 +336,11 @@ function Dashboard() {
                     <Link
                       to="/campaigns/$id"
                       params={{ id: campaign.id }}
-                      className="mt-3 block text-lg font-semibold leading-snug hover:underline"
+                      className="mt-3 block break-words text-lg font-semibold leading-snug hover:underline"
                     >
                       {campaign.name}
                     </Link>
-                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                    <p className="mt-1 line-clamp-2 break-words text-sm text-muted-foreground">
                       {product?.brandName ? `${product.brandName} · ` : ""}
                       {product?.name ?? "Untitled product"}
                     </p>
