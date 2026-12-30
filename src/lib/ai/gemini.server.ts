@@ -57,6 +57,37 @@ function env(name: string): string | undefined {
   return value && value.trim().length > 0 ? value.trim() : undefined;
 }
 
+/**
+ * Replaces known secret values with "[redacted]" in text that could surface in
+ * error messages or logs. Secrets are only compared in memory — the values are
+ * never logged, stored or printed. Strings shorter than 8 characters are not
+ * treated as secrets, to avoid mangling ordinary words.
+ */
+export function redactSecrets(text: string, secrets: Array<string | undefined>): string {
+  let out = text;
+  for (const secret of secrets) {
+    if (secret && secret.length >= 8) {
+      out = out.split(secret).join("[redacted]");
+    }
+  }
+  return out;
+}
+
+/** Rebuilds an error with secret values redacted from its message. */
+function withRedactedSecret(error: unknown, secret: string | undefined): unknown {
+  if (error instanceof AiError) {
+    return new AiError(error.code, redactSecrets(error.message, [secret]));
+  }
+  if (error instanceof Error) {
+    const message = redactSecrets(error.message, [secret]);
+    if (message === error.message) return error;
+    const redacted = new Error(message);
+    redacted.name = error.name;
+    return redacted;
+  }
+  return error;
+}
+
 export function assertGatewayOk(status: number, detail: string): void {
   if (status === 429) {
     throw new AiError("rate_limited", "AI rate limit reached. Please wait a moment and try again.");
@@ -155,21 +186,31 @@ function directProvider(apiKey: string, model: string): TextProvider {
     for (const image of images ?? []) {
       parts.push({ inline_data: { mime_type: image.mimeType, data: image.base64 } });
     }
-    const response = await fetchJsonWithRetry(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {},
-      {
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature: temperature ?? 0.7,
-          ...(json ? { responseMimeType: "application/json" } : {}),
+    let response: Response;
+    try {
+      response = await fetchJsonWithRetry(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        // The key travels in a header only. URLs leak into logs, proxies and
+        // error messages, so the key must never appear in one.
+        { "x-goog-api-key": apiKey },
+        {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: {
+            temperature: temperature ?? 0.7,
+            ...(json ? { responseMimeType: "application/json" } : {}),
+          },
         },
-      },
-      DEFAULT_TIMEOUT_MS,
-      MAX_RETRIES,
-    );
-    if (!response.ok) assertGatewayOk(response.status, await response.text().catch(() => ""));
+        DEFAULT_TIMEOUT_MS,
+        MAX_RETRIES,
+      );
+    } catch (error) {
+      throw withRedactedSecret(error, apiKey);
+    }
+    if (!response.ok) {
+      const detail = redactSecrets(await response.text().catch(() => ""), [apiKey]);
+      assertGatewayOk(response.status, detail);
+    }
     const payload = (await response.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     } | null;
@@ -196,22 +237,31 @@ function gatewayProvider(apiKey: string, model: string): TextProvider {
         image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
       });
     }
-    const response = await fetchJsonWithRetry(
-      GATEWAY_CHAT,
-      { "Lovable-API-Key": apiKey },
-      {
-        model,
-        temperature: temperature ?? 0.7,
-        ...(json ? { response_format: { type: "json_object" } } : {}),
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: images?.length ? content : prompt },
-        ],
-      },
-      DEFAULT_TIMEOUT_MS,
-      MAX_RETRIES,
-    );
-    if (!response.ok) assertGatewayOk(response.status, await response.text().catch(() => ""));
+    let response: Response;
+    try {
+      response = await fetchJsonWithRetry(
+        GATEWAY_CHAT,
+        // Header-only auth; the key never appears in a URL.
+        { "Lovable-API-Key": apiKey },
+        {
+          model,
+          temperature: temperature ?? 0.7,
+          ...(json ? { response_format: { type: "json_object" } } : {}),
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: images?.length ? content : prompt },
+          ],
+        },
+        DEFAULT_TIMEOUT_MS,
+        MAX_RETRIES,
+      );
+    } catch (error) {
+      throw withRedactedSecret(error, apiKey);
+    }
+    if (!response.ok) {
+      const detail = redactSecrets(await response.text().catch(() => ""), [apiKey]);
+      assertGatewayOk(response.status, detail);
+    }
     const payload = (await response.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string } }>;
     } | null;
