@@ -21,6 +21,7 @@ import {
   Plus,
   Search,
   Settings,
+  Target,
   User2,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -74,6 +75,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
             <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/research" icon={<Search className="size-4" />} label="Research" />
+            <NavLink
+              to="/command-centre"
+              icon={<Target className="size-4" />}
+              label="Command Centre"
+            />
             <NavLink to="/settings" icon={<Settings className="size-4" />} label="Settings" />
           </nav>
 
@@ -122,6 +128,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/research">
                     <Search className="size-4" /> Research
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/command-centre">
+                    <Target className="size-4" /> Command Centre
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="sm:hidden">
