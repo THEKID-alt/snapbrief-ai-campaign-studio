@@ -109,6 +109,11 @@ function StudioPage() {
 
   const imageProvider = (providerQuery.data ?? []).find((p) => p.id === "image");
   const imageConfigured = Boolean(imageProvider?.configured);
+  // Video and voice have no generation implementation in this build; the
+  // placeholders below must say so — and say NOT CONFIGURED when no key
+  // exists — instead of implying the capability works.
+  const videoProvider = (providerQuery.data ?? []).find((p) => p.id === "veo");
+  const voiceProvider = (providerQuery.data ?? []).find((p) => p.id === "elevenlabs");
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["assets", id] });
@@ -374,14 +379,24 @@ function StudioPage() {
           <p className="text-sm font-semibold">
             {category === "Copy"
               ? "Campaign copy lives in the workspace"
-              : `${category}: nothing here yet`}
+              : category === "Videos"
+                ? videoProvider?.configured
+                  ? "Videos: provider key present, generation not wired up"
+                  : "AI video generation: NOT CONFIGURED"
+                : voiceProvider?.configured
+                  ? "Voiceover: provider key present, generation not wired up"
+                  : "Voiceover generation: NOT CONFIGURED"}
           </p>
           <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">
             {category === "Copy"
               ? "Strategy, ads, social, email, video script and landing copy are edited and exported in the campaign workspace."
               : category === "Videos"
-                ? "AI video generation is not wired up in this build, so no video is produced here — nothing is faked. You can upload your own finished video (MP4 or WebM) with the Upload button; it is labelled as a user upload, never as AI-generated."
-                : "Real generation for this asset type is not wired up in this build, so nothing is faked here. Any planned items still appear with their status below."}
+                ? videoProvider?.configured
+                  ? "Your video provider key is present, but AI video generation is not wired up in this build, so no video has been produced — nothing is faked. You can upload your own finished video (MP4 or WebM) with the Upload button; it is labelled as a user upload, never as AI-generated."
+                  : `Add ${videoProvider?.requiredSecrets.join(" or ") ?? "LOVABLE_API_KEY"} in Project Settings → Secrets to connect a video provider. Until then no video is produced or faked here. You can upload your own finished video (MP4 or WebM) with the Upload button; it is labelled as a user upload, never as AI-generated.`
+                : voiceProvider?.configured
+                  ? "Your voiceover key is present, but voiceover generation is not wired up in this build, so no audio has been produced — nothing is faked. Any planned items still appear with their status below."
+                  : `Add ${voiceProvider?.requiredSecrets.join(" or ") ?? "ELEVENLABS_API_KEY"} in Project Settings → Secrets to connect a voice provider. Until then nothing is faked here. Any planned items still appear with their status below.`}
           </p>
           {category === "Copy" && (
             <Button asChild className="mt-4" variant="outline">
