@@ -1,7 +1,8 @@
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { MAX_URLS, researchCompetitors, type ResearchFact } from "./research.server";
+import { MAX_URLS } from "./constants";
+import { researchCompetitors, type ResearchFact } from "./research.server";
 
 const urlsSchema = z.array(z.string().min(1).max(2000)).min(1).max(MAX_URLS);
 

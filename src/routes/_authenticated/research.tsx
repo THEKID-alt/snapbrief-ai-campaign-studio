@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TextField } from "@/components/campaign/fields";
 import { useAuth } from "@/hooks/useAuth";
-import { MAX_URLS, type ResearchFact } from "@/lib/research/research.server";
+import { MAX_URLS } from "@/lib/research/constants";
+import type { ResearchFact } from "@/lib/research/research.server";
 import { researchUrls } from "@/lib/research/research.functions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -66,7 +67,7 @@ function ResearchPage() {
   } | null>(null);
 
   const mutation = useMutation({
-    mutationFn: () => research({ data: urls }),
+    mutationFn: (valid: string[]) => research({ data: valid }),
     onSuccess: (next) => {
       setResult(next);
       setFieldErrors({});
@@ -85,7 +86,7 @@ function ResearchPage() {
       toast.error("Enter at least one http/https URL.");
       return;
     }
-    mutation.mutate();
+    mutation.mutate(valid);
   };
 
   const isLoading = mutation.isPending;

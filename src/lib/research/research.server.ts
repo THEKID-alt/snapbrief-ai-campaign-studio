@@ -20,9 +20,9 @@
 import * as dns from "node:dns";
 import { BlockList } from "node:net";
 import { requireTextProvider, type TextProvider } from "../ai/gemini.server";
+import { MAX_URLS } from "./constants";
 
-/** Maximum number of URLs the caller may submit. */
-export const MAX_URLS = 3;
+export { MAX_URLS };
 /** Maximum bytes read from any single page. */
 export const MAX_PAGE_BYTES = 2_000_000;
 /** Maximum time allowed to fetch a single page (ms). */
