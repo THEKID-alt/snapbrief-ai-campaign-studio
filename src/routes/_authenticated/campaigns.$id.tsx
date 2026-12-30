@@ -6,6 +6,8 @@ import { CreativeBibleEditor } from "@/components/campaign/CreativeBibleEditor";
 import { NextSteps } from "@/components/campaign/NextSteps";
 import { SectionEditor } from "@/components/workspace/SectionEditor";
 import { SectionImprove } from "@/components/workspace/SectionImprove";
+import { CampaignChecksPanel } from "@/components/optimisation/CampaignChecksPanel";
+import { BudgetPlannerPanel } from "@/components/optimisation/BudgetPlannerPanel";
 import { CampaignNav } from "@/components/campaign/CampaignNav";
 import {
   AlertDialog,
@@ -25,6 +27,7 @@ import {
   SECTION_LABELS,
   SECTION_TYPES,
   type CampaignRecord,
+  type CampaignSection,
   type SectionType,
   type VideoContent,
 } from "@/lib/campaign-schema";
@@ -931,6 +934,11 @@ function CampaignWorkspaceContent({ id }: { id: string }) {
             }
             onDirtyChange={setCreativeBibleDirty}
           />
+        </div>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <CampaignChecksPanel sections={sections as unknown as CampaignSection[]} />
+          <BudgetPlannerPanel />
         </div>
       </div>
 
