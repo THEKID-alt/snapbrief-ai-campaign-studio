@@ -19,6 +19,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedLaunchRouteImport } from './routes/_authenticated/launch'
 import { Route as AuthenticatedProvidersRouteImport } from './routes/_authenticated/providers'
 import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
+import { Route as AuthenticatedReputationRouteImport } from './routes/_authenticated/reputation'
 import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedBuilderIdRouteImport } from './routes/_authenticated/builder.$id'
@@ -80,6 +81,11 @@ const AuthenticatedProvidersRoute = AuthenticatedProvidersRouteImport.update({
 const AuthenticatedRepliesRoute = AuthenticatedRepliesRouteImport.update({
   id: '/replies',
   path: '/replies',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReputationRoute = AuthenticatedReputationRouteImport.update({
+  id: '/reputation',
+  path: '/reputation',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedResearchRoute = AuthenticatedResearchRouteImport.update({
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/launch': typeof AuthenticatedLaunchRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/replies': typeof AuthenticatedRepliesRoute
+  '/reputation': typeof AuthenticatedReputationRoute
   '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/launch': typeof AuthenticatedLaunchRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/replies': typeof AuthenticatedRepliesRoute
+  '/reputation': typeof AuthenticatedReputationRoute
   '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
@@ -198,6 +206,7 @@ export interface FileRoutesById {
   '/_authenticated/launch': typeof AuthenticatedLaunchRoute
   '/_authenticated/providers': typeof AuthenticatedProvidersRoute
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
+  '/_authenticated/reputation': typeof AuthenticatedReputationRoute
   '/_authenticated/research': typeof AuthenticatedResearchRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/builder/$id': typeof AuthenticatedBuilderIdRoute
@@ -222,6 +231,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/providers'
     | '/replies'
+    | '/reputation'
     | '/research'
     | '/settings'
     | '/builder/$id'
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/providers'
     | '/replies'
+    | '/reputation'
     | '/research'
     | '/settings'
     | '/builder/$id'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/_authenticated/launch'
     | '/_authenticated/providers'
     | '/_authenticated/replies'
+    | '/_authenticated/reputation'
     | '/_authenticated/research'
     | '/_authenticated/settings'
     | '/_authenticated/builder/$id'
@@ -358,6 +370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRepliesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/reputation': {
+      id: '/_authenticated/reputation'
+      path: '/reputation'
+      fullPath: '/reputation'
+      preLoaderRoute: typeof AuthenticatedReputationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/research': {
       id: '/_authenticated/research'
       path: '/research'
@@ -446,6 +465,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLaunchRoute: typeof AuthenticatedLaunchRoute
   AuthenticatedProvidersRoute: typeof AuthenticatedProvidersRoute
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
+  AuthenticatedReputationRoute: typeof AuthenticatedReputationRoute
   AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedBuilderIdRoute: typeof AuthenticatedBuilderIdRoute
@@ -467,6 +487,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLaunchRoute: AuthenticatedLaunchRoute,
   AuthenticatedProvidersRoute: AuthenticatedProvidersRoute,
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
+  AuthenticatedReputationRoute: AuthenticatedReputationRoute,
   AuthenticatedResearchRoute: AuthenticatedResearchRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedBuilderIdRoute: AuthenticatedBuilderIdRoute,
