@@ -14,6 +14,7 @@ import {
   sortByUpdatedAt,
   suggestedAction,
 } from "@/lib/command/command";
+import { detectOpportunities, hasOpportunities } from "@/lib/opportunities/opportunities";
 import { getProfile } from "@/lib/profile.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -170,6 +171,7 @@ function CommandCentrePage() {
     () => categorizeCampaigns(sortByUpdatedAt(campaigns), now),
     [campaigns, now],
   );
+  const opportunities = useMemo(() => detectOpportunities(campaigns, now), [campaigns, now]);
 
   const profile = profileQuery.data;
 
@@ -204,6 +206,54 @@ function CommandCentrePage() {
           </div>
         ) : (
           <>
+            {hasOpportunities(opportunities) && (
+              <section className="mt-8 card-surface p-6 rounded-xl border border-border">
+                <div className="flex items-center gap-2 mb-4">
+                  <Target className="size-5 text-primary" />
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    Opportunities
+                  </h2>
+                  <span className="ml-auto text-xs font-semibold bg-secondary px-2 py-0.5 rounded text-secondary-foreground">
+                    {opportunities.length}
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {opportunities.map((opportunity) => (
+                    <article
+                      key={opportunity.id}
+                      className="card-surface p-4 rounded-xl border border-border"
+                    >
+                      <div className="mb-2 flex items-start justify-between gap-3">
+                        <h3 className="font-semibold">{opportunity.title}</h3>
+                        <Badge
+                          variant="outline"
+                          className={
+                            opportunity.priority === "high"
+                              ? "bg-destructive/10 text-destructive"
+                              : opportunity.priority === "medium"
+                                ? "bg-accent/20 text-accent-foreground"
+                                : "bg-muted text-muted-foreground"
+                          }
+                        >
+                          {opportunity.priority}
+                        </Badge>
+                      </div>
+                      <p className="mb-1 text-sm text-muted-foreground">
+                        {opportunity.campaignName}
+                      </p>
+                      <p className="mb-3 text-sm">{opportunity.description}</p>
+                      <Link
+                        to="/campaigns/$id"
+                        params={{ id: opportunity.campaignId }}
+                        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                      >
+                        Open campaign <Rocket className="size-3.5" />
+                      </Link>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
             <Section
               title="Needs attention"
               icon={<AlertTriangle className="size-5 text-destructive" />}
