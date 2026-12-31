@@ -16,6 +16,7 @@ import {
   Building2,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Palette,
   Plug,
   Plus,
@@ -77,6 +78,7 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
             <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/research" icon={<Search className="size-4" />} label="Research" />
             <NavLink to="/launch" icon={<Rocket className="size-4" />} label="Launch" />
+            <NavLink to="/replies" icon={<MessageSquare className="size-4" />} label="Replies" />
             <NavLink
               to="/command-centre"
               icon={<Target className="size-4" />}
@@ -130,6 +132,16 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/research">
                     <Search className="size-4" /> Research
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/launch">
+                    <Rocket className="size-4" /> Launch
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/replies">
+                    <MessageSquare className="size-4" /> Replies
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">
