@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   Building2,
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -77,18 +78,53 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
               label="Business Twin"
             />
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
-            <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
-            <NavLink to="/research" icon={<Search className="size-4" />} label="Research" />
-            <NavLink to="/performance" icon={<BarChart3 className="size-4" />} label="Performance" />
-            <NavLink to="/reputation" icon={<Shield className="size-4" />} label="Reputation" />
-            <NavLink to="/launch" icon={<Rocket className="size-4" />} label="Launch" />
-            <NavLink to="/replies" icon={<MessageSquare className="size-4" />} label="Replies" />
             <NavLink
               to="/command-centre"
               icon={<Target className="size-4" />}
               label="Command Centre"
             />
-            <NavLink to="/settings" icon={<Settings className="size-4" />} label="Settings" />
+            <DropdownMenu>
+              <DropdownMenuTrigger className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+                More <ChevronDown className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem asChild>
+                  <Link to="/providers">
+                    <Plug className="size-4" /> Providers
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/research">
+                    <Search className="size-4" /> Research
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/performance">
+                    <BarChart3 className="size-4" /> Performance
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/reputation">
+                    <Shield className="size-4" /> Reputation
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/launch">
+                    <Rocket className="size-4" /> Launch
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/replies">
+                    <MessageSquare className="size-4" /> Replies
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/settings">
+                    <Settings className="size-4" /> Settings
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
 
           <div className="flex items-center gap-2">
