@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  BarChart3,
   Building2,
   LayoutDashboard,
   LogOut,
@@ -78,6 +79,7 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
             <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/research" icon={<Search className="size-4" />} label="Research" />
+            <NavLink to="/performance" icon={<BarChart3 className="size-4" />} label="Performance" />
             <NavLink to="/reputation" icon={<Shield className="size-4" />} label="Reputation" />
             <NavLink to="/launch" icon={<Rocket className="size-4" />} label="Launch" />
             <NavLink to="/replies" icon={<MessageSquare className="size-4" />} label="Replies" />
@@ -134,6 +136,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/research">
                     <Search className="size-4" /> Research
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/performance">
+                    <BarChart3 className="size-4" /> Performance
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">
