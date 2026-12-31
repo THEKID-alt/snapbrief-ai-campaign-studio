@@ -16,7 +16,9 @@ import { Route as AuthenticatedBrandKitRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedBusinessTwinRouteImport } from './routes/_authenticated/business-twin'
 import { Route as AuthenticatedCommandCentreRouteImport } from './routes/_authenticated/command-centre'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedLaunchRouteImport } from './routes/_authenticated/launch'
 import { Route as AuthenticatedProvidersRouteImport } from './routes/_authenticated/providers'
+import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
 import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedBuilderIdRouteImport } from './routes/_authenticated/builder.$id'
@@ -65,9 +67,19 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLaunchRoute = AuthenticatedLaunchRouteImport.update({
+  id: '/launch',
+  path: '/launch',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedProvidersRoute = AuthenticatedProvidersRouteImport.update({
   id: '/providers',
   path: '/providers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRepliesRoute = AuthenticatedRepliesRouteImport.update({
+  id: '/replies',
+  path: '/replies',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedResearchRoute = AuthenticatedResearchRouteImport.update({
@@ -137,7 +149,9 @@ export interface FileRoutesByFullPath {
   '/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/command-centre': typeof AuthenticatedCommandCentreRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/launch': typeof AuthenticatedLaunchRoute
   '/providers': typeof AuthenticatedProvidersRoute
+  '/replies': typeof AuthenticatedRepliesRoute
   '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
@@ -157,7 +171,9 @@ export interface FileRoutesByTo {
   '/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/command-centre': typeof AuthenticatedCommandCentreRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/launch': typeof AuthenticatedLaunchRoute
   '/providers': typeof AuthenticatedProvidersRoute
+  '/replies': typeof AuthenticatedRepliesRoute
   '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
@@ -179,7 +195,9 @@ export interface FileRoutesById {
   '/_authenticated/business-twin': typeof AuthenticatedBusinessTwinRoute
   '/_authenticated/command-centre': typeof AuthenticatedCommandCentreRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/launch': typeof AuthenticatedLaunchRoute
   '/_authenticated/providers': typeof AuthenticatedProvidersRoute
+  '/_authenticated/replies': typeof AuthenticatedRepliesRoute
   '/_authenticated/research': typeof AuthenticatedResearchRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/builder/$id': typeof AuthenticatedBuilderIdRoute
@@ -201,7 +219,9 @@ export interface FileRouteTypes {
     | '/business-twin'
     | '/command-centre'
     | '/dashboard'
+    | '/launch'
     | '/providers'
+    | '/replies'
     | '/research'
     | '/settings'
     | '/builder/$id'
@@ -221,7 +241,9 @@ export interface FileRouteTypes {
     | '/business-twin'
     | '/command-centre'
     | '/dashboard'
+    | '/launch'
     | '/providers'
+    | '/replies'
     | '/research'
     | '/settings'
     | '/builder/$id'
@@ -242,7 +264,9 @@ export interface FileRouteTypes {
     | '/_authenticated/business-twin'
     | '/_authenticated/command-centre'
     | '/_authenticated/dashboard'
+    | '/_authenticated/launch'
     | '/_authenticated/providers'
+    | '/_authenticated/replies'
     | '/_authenticated/research'
     | '/_authenticated/settings'
     | '/_authenticated/builder/$id'
@@ -313,11 +337,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/launch': {
+      id: '/_authenticated/launch'
+      path: '/launch'
+      fullPath: '/launch'
+      preLoaderRoute: typeof AuthenticatedLaunchRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/providers': {
       id: '/_authenticated/providers'
       path: '/providers'
       fullPath: '/providers'
       preLoaderRoute: typeof AuthenticatedProvidersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/replies': {
+      id: '/_authenticated/replies'
+      path: '/replies'
+      fullPath: '/replies'
+      preLoaderRoute: typeof AuthenticatedRepliesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/research': {
@@ -405,7 +443,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBusinessTwinRoute: typeof AuthenticatedBusinessTwinRoute
   AuthenticatedCommandCentreRoute: typeof AuthenticatedCommandCentreRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedLaunchRoute: typeof AuthenticatedLaunchRoute
   AuthenticatedProvidersRoute: typeof AuthenticatedProvidersRoute
+  AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
   AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedBuilderIdRoute: typeof AuthenticatedBuilderIdRoute
@@ -424,7 +464,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBusinessTwinRoute: AuthenticatedBusinessTwinRoute,
   AuthenticatedCommandCentreRoute: AuthenticatedCommandCentreRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedLaunchRoute: AuthenticatedLaunchRoute,
   AuthenticatedProvidersRoute: AuthenticatedProvidersRoute,
+  AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
   AuthenticatedResearchRoute: AuthenticatedResearchRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedBuilderIdRoute: AuthenticatedBuilderIdRoute,
