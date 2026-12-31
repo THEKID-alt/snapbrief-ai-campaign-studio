@@ -23,6 +23,7 @@ import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedReputationRouteImport } from './routes/_authenticated/reputation'
 import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedWeeklyPlanRouteImport } from './routes/_authenticated/weekly-plan'
 import { Route as AuthenticatedBuilderIdRouteImport } from './routes/_authenticated/builder.$id'
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
@@ -105,6 +106,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWeeklyPlanRoute = AuthenticatedWeeklyPlanRouteImport.update({
+  id: '/weekly-plan',
+  path: '/weekly-plan',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedBuilderIdRoute = AuthenticatedBuilderIdRouteImport.update({
   id: '/builder/$id',
   path: '/builder/$id',
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/reputation': typeof AuthenticatedReputationRoute
   '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/weekly-plan': typeof AuthenticatedWeeklyPlanRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
@@ -193,6 +200,7 @@ export interface FileRoutesByTo {
   '/reputation': typeof AuthenticatedReputationRoute
   '/research': typeof AuthenticatedResearchRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/weekly-plan': typeof AuthenticatedWeeklyPlanRoute
   '/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/_authenticated/reputation': typeof AuthenticatedReputationRoute
   '/_authenticated/research': typeof AuthenticatedResearchRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/weekly-plan': typeof AuthenticatedWeeklyPlanRoute
   '/_authenticated/builder/$id': typeof AuthenticatedBuilderIdRoute
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
@@ -245,6 +254,7 @@ export interface FileRouteTypes {
     | '/reputation'
     | '/research'
     | '/settings'
+    | '/weekly-plan'
     | '/builder/$id'
     | '/campaigns/$id'
     | '/campaigns/new'
@@ -269,6 +279,7 @@ export interface FileRouteTypes {
     | '/reputation'
     | '/research'
     | '/settings'
+    | '/weekly-plan'
     | '/builder/$id'
     | '/campaigns/$id'
     | '/campaigns/new'
@@ -294,6 +305,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reputation'
     | '/_authenticated/research'
     | '/_authenticated/settings'
+    | '/_authenticated/weekly-plan'
     | '/_authenticated/builder/$id'
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
@@ -411,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/weekly-plan': {
+      id: '/_authenticated/weekly-plan'
+      path: '/weekly-plan'
+      fullPath: '/weekly-plan'
+      preLoaderRoute: typeof AuthenticatedWeeklyPlanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/builder/$id': {
       id: '/_authenticated/builder/$id'
       path: '/builder/$id'
@@ -489,6 +508,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReputationRoute: typeof AuthenticatedReputationRoute
   AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedWeeklyPlanRoute: typeof AuthenticatedWeeklyPlanRoute
   AuthenticatedBuilderIdRoute: typeof AuthenticatedBuilderIdRoute
   AuthenticatedCampaignsIdRoute: typeof AuthenticatedCampaignsIdRoute
   AuthenticatedCampaignsNewRoute: typeof AuthenticatedCampaignsNewRoute
@@ -512,6 +532,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReputationRoute: AuthenticatedReputationRoute,
   AuthenticatedResearchRoute: AuthenticatedResearchRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedWeeklyPlanRoute: AuthenticatedWeeklyPlanRoute,
   AuthenticatedBuilderIdRoute: AuthenticatedBuilderIdRoute,
   AuthenticatedCampaignsIdRoute: AuthenticatedCampaignsIdRoute,
   AuthenticatedCampaignsNewRoute: AuthenticatedCampaignsNewRoute,

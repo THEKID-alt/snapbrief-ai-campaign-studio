@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   Building2,
+  CalendarDays,
   ChevronDown,
   LayoutDashboard,
   LogOut,
@@ -88,6 +89,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 More <ChevronDown className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem asChild>
+                  <Link to="/weekly-plan">
+                    <CalendarDays className="size-4" /> Weekly plan
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/providers">
                     <Plug className="size-4" /> Providers
@@ -192,6 +198,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/replies">
                     <MessageSquare className="size-4" /> Replies
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/weekly-plan">
+                    <CalendarDays className="size-4" /> Weekly plan
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">
