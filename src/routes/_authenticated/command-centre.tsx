@@ -222,7 +222,15 @@ function CommandCentrePage() {
               campaigns={recentlyUpdated}
               emptyMessage="No recently updated campaigns."
             />
-            {needsAttention.length === 0 && drafts.length === 0 && recentlyUpdated.length === 0 && (
+            {campaigns.length > 0 && (
+              <Section
+                title="All campaigns"
+                icon={<Target className="size-5 text-muted-foreground" />}
+                campaigns={sortByUpdatedAt(campaigns)}
+                emptyMessage="No campaigns."
+              />
+            )}
+            {campaigns.length === 0 && (
               <div className="mt-8 card-surface p-8 text-center rounded-xl border border-border">
                 <p className="text-sm text-muted-foreground">
                   No campaigns yet.{" "}
