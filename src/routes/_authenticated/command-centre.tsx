@@ -18,7 +18,7 @@ import { getProfile } from "@/lib/profile.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Clock, RefreshCw, Rocket, Target } from "lucide-react";
+import { AlertTriangle, Clock, Printer, RefreshCw, Rocket, Target } from "lucide-react";
 import { ReactNode, useMemo } from "react";
 import { toast } from "sonner";
 
@@ -90,6 +90,13 @@ function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
           className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
         >
           Open campaign <Rocket className="size-3.5" />
+        </Link>
+        <Link
+          to="/report/$id"
+          params={{ id: campaign.id }}
+          className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
+        >
+          View report <Printer className="size-3.5" />
         </Link>
       </div>
     </article>
