@@ -19,6 +19,7 @@ import {
   Palette,
   Plug,
   Plus,
+  Rocket,
   Search,
   Settings,
   Target,
@@ -75,6 +76,7 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
             <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/research" icon={<Search className="size-4" />} label="Research" />
+            <NavLink to="/launch" icon={<Rocket className="size-4" />} label="Launch" />
             <NavLink
               to="/command-centre"
               icon={<Target className="size-4" />}
