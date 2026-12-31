@@ -12,6 +12,11 @@
 import { AiError } from "./provider.server";
 import { GEMINI_TEXT_MODEL, GEMINI_TEXT_MODEL_DIRECT } from "../providers/status.server";
 import { extractJson } from "./json";
+import {
+  DEFAULT_OLLAMA_BASE_URL,
+  DEFAULT_OLLAMA_MODEL,
+  ollamaProvider,
+} from "./ollama.server";
 
 export { AiError } from "./provider.server";
 export { extractJson } from "./json";
@@ -27,7 +32,7 @@ export type TextRequest = {
 };
 
 export type TextProvider = {
-  id: "gemini-direct" | "lovable-gateway";
+  id: "gemini-direct" | "lovable-gateway" | "ollama";
   model: string;
   secret: string;
   completeJson: (request: TextRequest) => Promise<unknown>;
@@ -280,6 +285,12 @@ function gatewayProvider(apiKey: string, model: string): TextProvider {
 }
 
 export function resolveTextProvider(): TextProvider | null {
+  if (env("TEXT_PROVIDER")?.toLowerCase() === "ollama") {
+    return ollamaProvider(
+      env("OLLAMA_BASE_URL") ?? DEFAULT_OLLAMA_BASE_URL,
+      env("OLLAMA_MODEL") ?? DEFAULT_OLLAMA_MODEL,
+    );
+  }
   const direct = env("GEMINI_API_KEY");
   if (direct)
     return directProvider(direct, env("SNAPBRIEF_GEMINI_MODEL") ?? GEMINI_TEXT_MODEL_DIRECT);
