@@ -23,6 +23,7 @@ import {
   Rocket,
   Search,
   Settings,
+  Shield,
   Target,
   User2,
 } from "lucide-react";
@@ -77,6 +78,7 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
             <NavLink to="/providers" icon={<Plug className="size-4" />} label="Providers" />
             <NavLink to="/research" icon={<Search className="size-4" />} label="Research" />
+            <NavLink to="/reputation" icon={<Shield className="size-4" />} label="Reputation" />
             <NavLink to="/launch" icon={<Rocket className="size-4" />} label="Launch" />
             <NavLink to="/replies" icon={<MessageSquare className="size-4" />} label="Replies" />
             <NavLink
@@ -132,6 +134,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/research">
                     <Search className="size-4" /> Research
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/reputation">
+                    <Shield className="size-4" /> Reputation
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">
