@@ -14,6 +14,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
+  BookMarked,
   Building2,
   CalendarDays,
   ChevronDown,
@@ -79,6 +80,7 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
               icon={<Building2 className="size-4" />}
               label="Business Twin"
             />
+            <NavLink to="/memory" icon={<BookMarked className="size-4" />} label="Memory" />
             <NavLink to="/brand-kit" icon={<Palette className="size-4" />} label="Brand Kit" />
             <NavLink
               to="/command-centre"
@@ -169,6 +171,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/business-twin">
                     <Building2 className="size-4" /> Business Twin
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/memory">
+                    <BookMarked className="size-4" /> Campaign Memory
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">

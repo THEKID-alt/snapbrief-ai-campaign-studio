@@ -18,6 +18,7 @@ import { Route as AuthenticatedCommandCentreRouteImport } from './routes/_authen
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedLaunchRouteImport } from './routes/_authenticated/launch'
 import { Route as AuthenticatedLocaliseRouteImport } from './routes/_authenticated/localise'
+import { Route as AuthenticatedMemoryRouteImport } from './routes/_authenticated/memory'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedProvidersRouteImport } from './routes/_authenticated/providers'
 import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
@@ -79,6 +80,11 @@ const AuthenticatedLaunchRoute = AuthenticatedLaunchRouteImport.update({
 const AuthenticatedLocaliseRoute = AuthenticatedLocaliseRouteImport.update({
   id: '/localise',
   path: '/localise',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMemoryRoute = AuthenticatedMemoryRouteImport.update({
+  id: '/memory',
+  path: '/memory',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPerformanceRoute =
@@ -176,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/launch': typeof AuthenticatedLaunchRoute
   '/localise': typeof AuthenticatedLocaliseRoute
+  '/memory': typeof AuthenticatedMemoryRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/replies': typeof AuthenticatedRepliesRoute
@@ -202,6 +209,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/launch': typeof AuthenticatedLaunchRoute
   '/localise': typeof AuthenticatedLocaliseRoute
+  '/memory': typeof AuthenticatedMemoryRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/providers': typeof AuthenticatedProvidersRoute
   '/replies': typeof AuthenticatedRepliesRoute
@@ -230,6 +238,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/launch': typeof AuthenticatedLaunchRoute
   '/_authenticated/localise': typeof AuthenticatedLocaliseRoute
+  '/_authenticated/memory': typeof AuthenticatedMemoryRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/providers': typeof AuthenticatedProvidersRoute
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/launch'
     | '/localise'
+    | '/memory'
     | '/performance'
     | '/providers'
     | '/replies'
@@ -284,6 +294,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/launch'
     | '/localise'
+    | '/memory'
     | '/performance'
     | '/providers'
     | '/replies'
@@ -311,6 +322,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/launch'
     | '/_authenticated/localise'
+    | '/_authenticated/memory'
     | '/_authenticated/performance'
     | '/_authenticated/providers'
     | '/_authenticated/replies'
@@ -398,6 +410,13 @@ declare module '@tanstack/react-router' {
       path: '/localise'
       fullPath: '/localise'
       preLoaderRoute: typeof AuthenticatedLocaliseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/memory': {
+      id: '/_authenticated/memory'
+      path: '/memory'
+      fullPath: '/memory'
+      preLoaderRoute: typeof AuthenticatedMemoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/performance': {
@@ -522,6 +541,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedLaunchRoute: typeof AuthenticatedLaunchRoute
   AuthenticatedLocaliseRoute: typeof AuthenticatedLocaliseRoute
+  AuthenticatedMemoryRoute: typeof AuthenticatedMemoryRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedProvidersRoute: typeof AuthenticatedProvidersRoute
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
@@ -547,6 +567,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedLaunchRoute: AuthenticatedLaunchRoute,
   AuthenticatedLocaliseRoute: AuthenticatedLocaliseRoute,
+  AuthenticatedMemoryRoute: AuthenticatedMemoryRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedProvidersRoute: AuthenticatedProvidersRoute,
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
