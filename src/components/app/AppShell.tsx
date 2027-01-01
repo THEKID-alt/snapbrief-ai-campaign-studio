@@ -17,6 +17,7 @@ import {
   Building2,
   CalendarDays,
   ChevronDown,
+  Globe,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -120,6 +121,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                  <Link to="/localise">
+                    <Globe className="size-4" /> Localise
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link to="/replies">
                     <MessageSquare className="size-4" /> Replies
                   </Link>
@@ -193,6 +199,11 @@ export function AppShell({ children, email, name, hideCreate }: AppShellProps) {
                 <DropdownMenuItem asChild className="md:hidden">
                   <Link to="/launch">
                     <Rocket className="size-4" /> Launch
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link to="/localise">
+                    <Globe className="size-4" /> Localise
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="md:hidden">
