@@ -61,3 +61,28 @@ export function selectBrandContext(input: {
     excludedBusinessTwin: !includeBusinessTwin,
   };
 }
+
+export function resolveCampaignBrand(input: {
+  campaignBrand?: BrandName;
+  businessTwinName?: BrandName;
+  brandKitName?: BrandName;
+}): string | null {
+  const campaign = normalizeBrandName(input.campaignBrand);
+  if (campaign) return campaign;
+  return (
+    normalizeBrandName(input.businessTwinName) || normalizeBrandName(input.brandKitName) || null
+  );
+}
+
+export function memoryBrandMatches(
+  memoryBrand: BrandName,
+  input: {
+    campaignBrand?: BrandName;
+    businessTwinName?: BrandName;
+    brandKitName?: BrandName;
+  },
+): boolean {
+  const brand = resolveCampaignBrand(input);
+  if (!brand) return false;
+  return normalizeBrandName(memoryBrand) === brand;
+}

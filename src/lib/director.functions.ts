@@ -252,8 +252,14 @@ export const askSnapBrief = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { campaignContext, toContext, loadBrandKit, loadBusinessTwinContext, campaignBrandName } =
-      await import("./ai/context.server");
+    const {
+      campaignContext,
+      toContext,
+      loadBrandKit,
+      loadBusinessTwinContext,
+      campaignBrandName,
+      loadCampaignMemoryContext,
+    } = await import("./ai/context.server");
     const { interpretEdit, improveSection } = await import("./ai/director.server");
     const { aiErrorMessage } = await import("./ai/generator.server");
     const { SECTION_TYPES } = await import("./campaign-schema");
@@ -307,9 +313,10 @@ export const askSnapBrief = createServerFn({ method: "POST" })
 
       const existing = new Map((sections ?? []).map((s) => [s.section_type, s.content]));
       const campaignBrand = campaignBrandName(campaign);
-      const [brandKit, businessTwinContext] = await Promise.all([
+      const [brandKit, businessTwinContext, campaignMemoryContext] = await Promise.all([
         loadBrandKit(supabase, userId, campaignBrand),
         loadBusinessTwinContext(supabase, userId, campaignBrand),
+        loadCampaignMemoryContext(supabase, userId, campaign),
       ]);
       const updatedCtx = toContext(
         {
@@ -319,6 +326,7 @@ export const askSnapBrief = createServerFn({ method: "POST" })
         },
         brandKit,
         businessTwinContext,
+        campaignMemoryContext,
       );
 
       const updated: string[] = [];

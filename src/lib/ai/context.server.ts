@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 import { selectBrandContext } from "../brand-match";
+import { formatCampaignMemoryForPrompt, selectMemoriesForCampaign } from "../memory/memory-schema";
 import { formatBusinessTwinForPrompt, sanitizeBusinessTwin } from "../business-twin-schema";
 import type { DirectorContext } from "./director.server";
 import type { ImagePart } from "./gemini.server";
@@ -19,6 +20,49 @@ export function campaignBrandName(campaign: CampaignRow): string | null {
   const product = campaign.product as Record<string, unknown> | null | undefined;
   const brandName = product?.["brandName"];
   return typeof brandName === "string" ? brandName : null;
+}
+
+/** Loads active memories for this campaign's brand; returns "" on any failure. */
+export async function loadCampaignMemoryContext(
+  supabase: Client,
+  userId: string,
+  campaign: CampaignRow,
+): Promise<string> {
+  try {
+    const campaignBrand = campaignBrandName(campaign);
+    const [profileResult, twinResult, memoriesResult] = await Promise.all([
+      supabase.from("profiles").select("brand_name, brand_kit").eq("id", userId).maybeSingle(),
+      supabase
+        .from("business_twins")
+        .select("business_profile")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("campaign_memories")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .order("updated_at", { ascending: false }),
+    ]);
+    if (memoriesResult.error) return "";
+
+    const kit = (profileResult.data?.brand_kit ?? {}) as Record<string, unknown>;
+    const brandKitName =
+      (kit["brandName"] as string | undefined) || profileResult.data?.brand_name || "";
+    const twinProfile = (twinResult.data?.business_profile ?? {}) as {
+      businessName?: string | null;
+    } | null;
+    const businessTwinName = twinProfile?.businessName ?? "";
+
+    const selected = selectMemoriesForCampaign(memoriesResult.data ?? [], {
+      campaignBrand,
+      businessTwinName,
+      brandKitName,
+    });
+    return formatCampaignMemoryForPrompt(selected);
+  } catch {
+    return "";
+  }
 }
 
 export async function loadCampaign(
@@ -98,6 +142,7 @@ export function toContext(
   campaign: CampaignRow,
   brandKit: unknown,
   businessTwinContext = "",
+  campaignMemoryContext = "",
 ): DirectorContext {
   return {
     campaignName: campaign.name,
@@ -113,6 +158,7 @@ export function toContext(
     creativeBible: campaign.creative_bible,
     brandKit,
     businessTwinContext,
+    campaignMemoryContext,
     answers: (campaign.answers ?? {}) as Record<string, string>,
   };
 }
@@ -125,11 +171,15 @@ export async function campaignContext(
 ): Promise<{ campaign: CampaignRow; ctx: DirectorContext }> {
   const campaign = await loadCampaign(supabase, id, userId);
   const campaignBrand = campaignBrandName(campaign);
-  const [brandKit, businessTwinContext] = await Promise.all([
+  const [brandKit, businessTwinContext, campaignMemoryContext] = await Promise.all([
     loadBrandKit(supabase, userId, campaignBrand),
     loadBusinessTwinContext(supabase, userId, campaignBrand),
+    loadCampaignMemoryContext(supabase, userId, campaign),
   ]);
-  return { campaign, ctx: toContext(campaign, brandKit, businessTwinContext) };
+  return {
+    campaign,
+    ctx: toContext(campaign, brandKit, businessTwinContext, campaignMemoryContext),
+  };
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -175,6 +225,7 @@ export function generationContext(
   campaign: CampaignRow,
   brandKit: unknown,
   businessTwinContext = "",
+  campaignMemoryContext = "",
 ): string {
   const parts: string[] = [];
   const push = (label: string, value: unknown) => {
@@ -185,6 +236,7 @@ export function generationContext(
   };
   push("Brand kit", brandKit);
   if (businessTwinContext.trim()) parts.push(businessTwinContext.trim());
+  if (campaignMemoryContext.trim()) parts.push(campaignMemoryContext.trim());
   push("Creative bible (must be obeyed)", campaign.creative_bible);
   push("Approved campaign brief", campaign.brief);
   push("Selected marketing angle", campaign.selected_angle);
@@ -202,9 +254,10 @@ export async function generationContextFor(
   userId: string,
 ): Promise<string> {
   const campaignBrand = campaignBrandName(campaign);
-  const [brandKit, businessTwinContext] = await Promise.all([
+  const [brandKit, businessTwinContext, campaignMemoryContext] = await Promise.all([
     loadBrandKit(supabase, userId, campaignBrand),
     loadBusinessTwinContext(supabase, userId, campaignBrand),
+    loadCampaignMemoryContext(supabase, userId, campaign),
   ]);
-  return generationContext(campaign, brandKit, businessTwinContext);
+  return generationContext(campaign, brandKit, businessTwinContext, campaignMemoryContext);
 }
