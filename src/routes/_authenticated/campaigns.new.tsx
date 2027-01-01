@@ -33,7 +33,9 @@ import {
   updateCampaignBrief,
 } from "@/lib/campaigns.functions";
 import { getProviderStatus } from "@/lib/director.functions";
-import { getProfile } from "@/lib/profile.functions";
+import { getBrandKit, getProfile } from "@/lib/profile.functions";
+import { getBusinessTwin } from "@/lib/business-twin.functions";
+import { shouldIncludeBrandKit, shouldIncludeBusinessTwin } from "@/lib/brand-match";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
@@ -102,6 +104,8 @@ function NewCampaign() {
   });
 
   const fetchProfile = useServerFn(getProfile);
+  const fetchBrandKit = useServerFn(getBrandKit);
+  const fetchBusinessTwin = useServerFn(getBusinessTwin);
   const fetchProviders = useServerFn(getProviderStatus);
   const create = useServerFn(createCampaign);
   const updateBrief = useServerFn(updateCampaignBrief);
@@ -109,9 +113,37 @@ function NewCampaign() {
   const generate = useServerFn(generateCampaignContent);
 
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: () => fetchProfile({}) });
+  const brandKitQuery = useQuery({
+    queryKey: ["brand-kit"],
+    queryFn: () => fetchBrandKit({}),
+  });
+  const businessTwinQuery = useQuery({
+    queryKey: ["business-twin"],
+    queryFn: () => fetchBusinessTwin({}),
+  });
   const providerQuery = useQuery({ queryKey: ["providers"], queryFn: () => fetchProviders({}) });
   const aiProvider = providerQuery.data?.find((p) => p.id === "gemini");
   const aiConfigured = aiProvider?.configured ?? true;
+
+  const excludedBrandKit = brandKitQuery.data
+    ? !shouldIncludeBrandKit(brief.product.brandName, brandKitQuery.data.brandName)
+    : false;
+  const excludedBusinessTwin =
+    businessTwinQuery.data?.persisted === true &&
+    businessTwinQuery.data.twin !== null &&
+    !shouldIncludeBusinessTwin(
+      brief.product.brandName,
+      businessTwinQuery.data.twin.businessProfile.businessName,
+    );
+  const excludedLabels: string[] = [];
+  if (excludedBusinessTwin) excludedLabels.push("Business Twin");
+  if (excludedBrandKit) excludedLabels.push("Brand Kit");
+  const brandNotice =
+    excludedLabels.length === 1
+      ? `Your saved ${excludedLabels[0]} is for a different brand and will be left out of this campaign.`
+      : excludedLabels.length > 1
+        ? `Your saved ${excludedLabels.join(" and ")} are for a different brand and will be left out of this campaign.`
+        : null;
 
   // Prefill brand defaults once the profile loads.
   useEffect(() => {
@@ -273,6 +305,15 @@ function NewCampaign() {
         <p className="mt-1 text-sm text-muted-foreground">
           Five quick steps. SnapBrief writes strategy, ads, social, email, video and landing copy.
         </p>
+        {brandNotice && (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-3 rounded-xl border border-accent/50 bg-accent/10 p-4 text-sm"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent-foreground" />
+            <p className="text-foreground/90">{brandNotice}</p>
+          </div>
+        )}
 
         <ol className="mt-8 flex flex-wrap gap-2" aria-label="Progress">
           {STEPS.map((label, index) => (

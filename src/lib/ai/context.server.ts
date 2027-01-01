@@ -6,16 +6,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-import {
-  formatBusinessTwinForPrompt,
-  sanitizeBusinessTwin,
-} from "../business-twin-schema";
+import { selectBrandContext } from "../brand-match";
+import { formatBusinessTwinForPrompt, sanitizeBusinessTwin } from "../business-twin-schema";
 import type { DirectorContext } from "./director.server";
 import type { ImagePart } from "./gemini.server";
 
 type Client = SupabaseClient<Database>;
 
 export type CampaignRow = Database["public"]["Tables"]["campaigns"]["Row"];
+
+export function campaignBrandName(campaign: CampaignRow): string | null {
+  const product = campaign.product as Record<string, unknown> | null | undefined;
+  const brandName = product?.["brandName"];
+  return typeof brandName === "string" ? brandName : null;
+}
 
 export async function loadCampaign(
   supabase: Client,
@@ -33,7 +37,11 @@ export async function loadCampaign(
   return data;
 }
 
-export async function loadBrandKit(supabase: Client, userId: string): Promise<unknown> {
+export async function loadBrandKit(
+  supabase: Client,
+  userId: string,
+  campaignBrand?: string | null,
+): Promise<unknown> {
   const { data } = await supabase
     .from("profiles")
     .select("brand_kit, brand_name, brand_description, default_brand_tone, default_target_audience")
@@ -41,18 +49,23 @@ export async function loadBrandKit(supabase: Client, userId: string): Promise<un
     .maybeSingle();
   if (!data) return null;
   const kit = (data.brand_kit ?? {}) as Record<string, unknown>;
-  return {
+  const brandKit = {
     ...kit,
-    brandName: kit["brandName"] || data.brand_name || "",
-    description: kit["description"] || data.brand_description || "",
-    tone: kit["tone"] || data.default_brand_tone || "",
-    audience: kit["audience"] || data.default_target_audience || "",
+    brandName: (kit["brandName"] as string | undefined) || data.brand_name || "",
+    description: (kit["description"] as string | undefined) || data.brand_description || "",
+    tone: (kit["tone"] as string | undefined) || data.default_brand_tone || "",
+    audience: (kit["audience"] as string | undefined) || data.default_target_audience || "",
   };
+  if (!selectBrandContext({ campaignBrand, brandKitName: brandKit.brandName }).includeBrandKit) {
+    return null;
+  }
+  return brandKit;
 }
 
 export async function loadBusinessTwinContext(
   supabase: Client,
   userId: string,
+  campaignBrand?: string | null,
 ): Promise<string> {
   const { data } = await supabase
     .from("business_twins")
@@ -70,6 +83,14 @@ export async function loadBusinessTwinContext(
     marketInsights: data.market_insights,
     evidenceSources: data.evidence_sources,
   });
+  if (
+    !selectBrandContext({
+      campaignBrand,
+      businessTwinName: twin.businessProfile.businessName,
+    }).includeBusinessTwin
+  ) {
+    return "";
+  }
   return formatBusinessTwinForPrompt(twin);
 }
 
@@ -102,10 +123,11 @@ export async function campaignContext(
   id: string,
   userId: string,
 ): Promise<{ campaign: CampaignRow; ctx: DirectorContext }> {
-  const [campaign, brandKit, businessTwinContext] = await Promise.all([
-    loadCampaign(supabase, id, userId),
-    loadBrandKit(supabase, userId),
-    loadBusinessTwinContext(supabase, userId),
+  const campaign = await loadCampaign(supabase, id, userId);
+  const campaignBrand = campaignBrandName(campaign);
+  const [brandKit, businessTwinContext] = await Promise.all([
+    loadBrandKit(supabase, userId, campaignBrand),
+    loadBusinessTwinContext(supabase, userId, campaignBrand),
   ]);
   return { campaign, ctx: toContext(campaign, brandKit, businessTwinContext) };
 }
@@ -179,9 +201,10 @@ export async function generationContextFor(
   campaign: CampaignRow,
   userId: string,
 ): Promise<string> {
+  const campaignBrand = campaignBrandName(campaign);
   const [brandKit, businessTwinContext] = await Promise.all([
-    loadBrandKit(supabase, userId),
-    loadBusinessTwinContext(supabase, userId),
+    loadBrandKit(supabase, userId, campaignBrand),
+    loadBusinessTwinContext(supabase, userId, campaignBrand),
   ]);
   return generationContext(campaign, brandKit, businessTwinContext);
 }
