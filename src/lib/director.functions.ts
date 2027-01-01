@@ -439,7 +439,6 @@ export const getNextSteps = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { loadCampaign } = await import("./ai/context.server");
-    const { SECTION_TYPES, SECTION_LABELS } = await import("./campaign-schema");
 
     const campaign = await loadCampaign(context.supabase, data.id, context.userId);
     const [{ data: sections }, { data: assets }] = await Promise.all([
@@ -455,145 +454,20 @@ export const getNextSteps = createServerFn({ method: "GET" })
         .eq("user_id", context.userId),
     ]);
 
-    type Step = {
-      id: string;
-      title: string;
-      detail: string;
-      priority: "high" | "medium" | "low";
-      action: "onboarding" | "generate" | "section" | "studio" | "review" | "ask";
-      target: string;
-    };
+    const { getNextStepsPure } = await import("./next-steps/next-steps");
 
-    const steps: Step[] = [];
-    const done = new Set((sections ?? []).map((s) => s.section_type));
+    const result = getNextStepsPure({
+      intelligence: campaign.intelligence,
+      persona: campaign.persona,
+      brief: campaign.brief,
+      brief_approved_at: campaign.brief_approved_at,
+      selected_angle: campaign.selected_angle,
+      review: campaign.review,
+      sections: (sections ?? []).map((s) => ({ section_type: s.section_type, is_demo: s.is_demo })),
+      assets: (assets ?? []).map((a) => ({ kind: a.kind, status: a.status })),
+    });
 
-    if (!campaign.intelligence) {
-      steps.push({
-        id: "intelligence",
-        title: "Let SnapBrief understand your product",
-        detail: "Run product intelligence so every later step works from real product truth.",
-        priority: "high",
-        action: "onboarding",
-        target: "intelligence",
-      });
-    }
-    if (!campaign.persona) {
-      steps.push({
-        id: "persona",
-        title: "Generate your customer persona",
-        detail: "The persona sharpens every headline, hook and email you generate.",
-        priority: "high",
-        action: "onboarding",
-        target: "persona",
-      });
-    }
-    if (!campaign.brief) {
-      steps.push({
-        id: "brief",
-        title: "Create and approve the campaign brief",
-        detail: "The brief locks the concept, positioning, core message and CTA before production.",
-        priority: "high",
-        action: "onboarding",
-        target: "brief",
-      });
-    } else if (!campaign.brief_approved_at) {
-      steps.push({
-        id: "approve",
-        title: "Approve your campaign brief",
-        detail: "Approving the brief starts the campaign workflow.",
-        priority: "high",
-        action: "onboarding",
-        target: "brief",
-      });
-    }
-    if (!campaign.selected_angle) {
-      steps.push({
-        id: "angle",
-        title: "Pick your strongest marketing angle",
-        detail: "Compare strategic directions and lock the one with the best conversion odds.",
-        priority: "medium",
-        action: "onboarding",
-        target: "angles",
-      });
-    }
-
-    const missing = SECTION_TYPES.filter((t) => !done.has(t));
-    if (missing.length === SECTION_TYPES.length) {
-      steps.push({
-        id: "generate",
-        title: "Generate your campaign content",
-        detail: "Strategy, ads, social, email, video script and landing copy in one pass.",
-        priority: "high",
-        action: "generate",
-        target: "all",
-      });
-    } else if (missing.length) {
-      steps.push({
-        id: `sections-${missing[0]}`,
-        title: `Generate the ${SECTION_LABELS[missing[0]!]} section`,
-        detail: `Still missing: ${missing.map((m) => SECTION_LABELS[m]).join(", ")}.`,
-        priority: "medium",
-        action: "section",
-        target: missing[0]!,
-      });
-    }
-
-    const imageAssets = (assets ?? []).filter((a) => a.kind === "image");
-    if (done.size > 0 && imageAssets.filter((a) => a.status === "ready").length === 0) {
-      steps.push({
-        id: "images",
-        title: "Create your campaign images",
-        detail: "Generate real hero, lifestyle and social imagery in Creative Studio.",
-        priority: "medium",
-        action: "studio",
-        target: "images",
-      });
-    }
-    const pending = (assets ?? []).filter((a) => a.status === "pending");
-    if (pending.length) {
-      steps.push({
-        id: "pending-assets",
-        title: `${pending.length} planned asset${pending.length > 1 ? "s" : ""} waiting`,
-        detail: "Open Creative Studio to generate the assets SnapBrief planned for you.",
-        priority: "medium",
-        action: "studio",
-        target: "pending",
-      });
-    }
-    if (done.size > 0 && !campaign.review) {
-      steps.push({
-        id: "review",
-        title: "Run a campaign review",
-        detail: "Get an honest score plus the specific weaknesses worth fixing.",
-        priority: "medium",
-        action: "review",
-        target: "review",
-      });
-    }
-    if ((sections ?? []).some((s) => s.is_demo)) {
-      steps.push({
-        id: "demo",
-        title: "Replace demo content",
-        detail:
-          "Some sections are clearly labelled demo data. Regenerate them with the AI provider.",
-        priority: "high",
-        action: "generate",
-        target: "all",
-      });
-    }
-    if (!steps.length) {
-      steps.push({
-        id: "polish",
-        title: "Polish with Ask SnapBrief",
-        detail:
-          'Try "make it more premium" or "write stronger hooks" to refine the whole campaign.',
-        priority: "low",
-        action: "ask",
-        target: "ask",
-      });
-    }
-
-    return { steps, missingSections: missing };
+    return { steps: result.steps, missingSections: result.missingSections };
   });
 
 /** Provider configuration status — names of required secrets only, never values. */

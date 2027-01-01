@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { NextStep } from "@/lib/next-steps/next-steps";
 import type { SectionType } from "@/lib/campaign-schema";
 import { getNextSteps } from "@/lib/director.functions";
 import { useQuery } from "@tanstack/react-query";
@@ -67,7 +68,7 @@ export function NextSteps({ campaignId, onGenerateAll, onSection, onReview, onAs
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
-          {(query.data?.steps ?? []).map((step) => (
+          {(query.data?.steps ?? []).map((step: NextStep) => (
             <li key={step.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold">{step.title}</span>
