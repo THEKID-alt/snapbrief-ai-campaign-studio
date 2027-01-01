@@ -1,12 +1,16 @@
 import { ListEditor } from "@/components/campaign/ListEditor";
 import { TextAreaField, TextField } from "@/components/campaign/fields";
 import { Button } from "@/components/ui/button";
+import { getBusinessTwin } from "@/lib/business-twin.functions";
+import { fillCreativeBibleFromBrand } from "@/lib/creative-bible-fill";
+import { getCampaign } from "@/lib/campaigns.functions";
 import { saveCreativeBible } from "@/lib/director.functions";
 import { clearSubmittedDraft } from "@/lib/draft-save";
 import { creativeBibleSchema, type CreativeBible } from "@/lib/intelligence-schema";
+import { getBrandKit } from "@/lib/profile.functions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, Loader2, RotateCcw, Save } from "lucide-react";
+import { BookOpen, Loader2, RotateCcw, Save, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -54,6 +58,59 @@ export function CreativeBibleEditor({
     onError: (error: Error) => toast.error("Could not save", { description: error.message }),
   });
 
+  const [filling, setFilling] = useState(false);
+  const [fillSummary, setFillSummary] = useState<{ filled: string[]; skipped: string[] } | null>(
+    null,
+  );
+
+  /**
+   * Fills only EMPTY fields from saved brand details (Business Twin + Brand
+   * Kit). No AI call and nothing invented; sources whose brand differs from
+   * this campaign's are skipped with a reason. Nothing is saved until Save.
+   */
+  const fillFromBrandDetails = async () => {
+    if (filling) return;
+    setFilling(true);
+    try {
+      const [campaignResult, brandKit, twinResult] = await Promise.all([
+        getCampaign({ data: { id: campaignId } }),
+        getBrandKit(),
+        getBusinessTwin(),
+      ]);
+      const product = campaignResult.campaign.product as Record<string, unknown> | null;
+      const campaignBrand =
+        typeof product?.["brandName"] === "string" ? product["brandName"] : null;
+
+      const result = fillCreativeBibleFromBrand({
+        bible: form,
+        brandKit,
+        twin: twinResult.twin,
+        campaignBrand,
+      });
+      setFillSummary({ filled: result.filledFields, skipped: result.skippedSources });
+
+      if (result.filledFields.length > 0) {
+        setDraft(result.bible);
+        toast.success(
+          `Filled ${result.filledFields.length} empty field${result.filledFields.length === 1 ? "" : "s"}`,
+          { description: "Nothing is saved until you click Save." },
+        );
+      } else {
+        toast.info("Nothing to fill", {
+          description:
+            result.skippedSources[0] ??
+            "Every eligible field already has a value, or no saved brand details match this campaign.",
+        });
+      }
+    } catch (error) {
+      toast.error("Could not read your saved brand details", {
+        description: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setFilling(false);
+    }
+  };
+
   return (
     <section className="card-surface p-5" aria-labelledby="creative-bible-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -67,6 +124,19 @@ export function CreativeBibleEditor({
           </p>
         </div>
         <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void fillFromBrandDetails()}
+            disabled={filling}
+          >
+            {filling ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Wand2 className="size-4" />
+            )}
+            Fill from my brand details
+          </Button>
           <Button size="sm" variant="outline" onClick={() => setDraft(null)} disabled={!dirty}>
             <RotateCcw className="size-4" /> Reset
           </Button>
@@ -84,6 +154,30 @@ export function CreativeBibleEditor({
           </Button>
         </div>
       </div>
+
+      {fillSummary && (
+        <div className="mt-3 space-y-1 rounded-lg border border-border bg-secondary/50 p-3 text-xs text-muted-foreground">
+          {fillSummary.filled.length > 0 && (
+            <p>
+              Filled from saved brand details: {fillSummary.filled.join(", ")}. Review the values
+              below — nothing is saved until you click Save.
+            </p>
+          )}
+          {fillSummary.skipped.map((reason) => (
+            <p key={reason}>{reason}</p>
+          ))}
+          {fillSummary.filled.length === 0 && fillSummary.skipped.length === 0 && (
+            <p>
+              Nothing to fill — every eligible field already has a value, or no saved brand
+              details match this campaign.
+            </p>
+          )}
+          <p>
+            Photography style and core message have no saved brand source, so they stay empty
+            until you write them.
+          </p>
+        </div>
+      )}
 
       {mutation.isError && (
         <p className="mt-3 text-sm text-destructive">{(mutation.error as Error).message}</p>
