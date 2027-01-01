@@ -120,7 +120,7 @@ export const twinBusinessProfileSchema = z.object({
   proofPoints: shortList(20, 240),
   brandVoice: z.string().trim().max(300).default(""),
   constraints: shortList(20, 240),
-  evidenceStatus: evidenceStatusSchema.default("verified"),
+  evidenceStatus: evidenceStatusSchema.default("hypothesis"),
 });
 export type TwinBusinessProfile = z.infer<typeof twinBusinessProfileSchema>;
 
@@ -248,6 +248,23 @@ function hasPositioningContent(pos: TwinPositioning): boolean {
     pos.brandPromise ||
     pos.differentiators.length > 0 ||
     pos.messagingPillars.length > 0,
+  );
+}
+
+/** True when any field across the Business Twin has been populated or prefilled. */
+export function hasAnyBusinessTwinContent(twin: BusinessTwin): boolean {
+  return Boolean(
+    hasBusinessProfileContent(twin.businessProfile) ||
+    twin.businessProfile.website ||
+    twin.businessProfile.brandVoice ||
+    twin.businessProfile.constraints.length > 0 ||
+    hasAudienceContent(twin.audienceProfile) ||
+    hasPositioningContent(twin.positioning) ||
+    twin.positioning.wordsToUse.length > 0 ||
+    twin.positioning.wordsToAvoid.length > 0 ||
+    twin.competitors.length > 0 ||
+    twin.marketInsights.length > 0 ||
+    twin.evidenceSources.length > 0,
   );
 }
 
@@ -394,13 +411,21 @@ export function prefillBusinessTwinFromProfile(
   const kit = brandKitSchema.safeParse(profile.brand_kit ?? {});
   const parsedKit = kit.success ? kit.data : null;
 
+  const businessName = parsedKit?.brandName || profile.brand_name || "";
+  const website = profile.brand_website || "";
+  const summary = parsedKit?.description || profile.brand_description || "";
+  const brandVoice = parsedKit?.tone || profile.default_brand_tone || "";
+  const hasPrefilledBusiness = Boolean(
+    businessName.trim() || website.trim() || summary.trim() || brandVoice.trim(),
+  );
+
   return businessTwinSchema.parse({
     businessProfile: {
-      businessName: parsedKit?.brandName || profile.brand_name || "",
-      website: profile.brand_website || "",
-      summary: parsedKit?.description || profile.brand_description || "",
-      brandVoice: parsedKit?.tone || profile.default_brand_tone || "",
-      evidenceStatus: "verified",
+      businessName,
+      website,
+      summary,
+      brandVoice,
+      evidenceStatus: hasPrefilledBusiness ? "verified" : "hypothesis",
     },
     audienceProfile: {
       demographics: parsedKit?.audience || profile.default_target_audience || "",

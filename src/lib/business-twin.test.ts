@@ -3,17 +3,19 @@ import { describe, it } from "node:test";
 import {
   emptyBusinessTwin,
   formatBusinessTwinForPrompt,
+  hasAnyBusinessTwinContent,
   prefillBusinessTwinFromProfile,
   sanitizeBusinessTwin,
   summarizeBusinessTwinEvidence,
 } from "./business-twin-schema";
 
 describe("Business Twin schema, evidence separation, and prompt context", () => {
-  it("defaults cleanly on empty input and returns empty prompt context", () => {
+  it("defaults cleanly on empty input without marking any empty section verified", () => {
     const twin = emptyBusinessTwin();
-    assert.equal(twin.businessProfile.evidenceStatus, "verified");
+    assert.equal(twin.businessProfile.evidenceStatus, "hypothesis");
     assert.equal(twin.audienceProfile.evidenceStatus, "hypothesis");
     assert.equal(twin.positioning.evidenceStatus, "hypothesis");
+    assert.equal(hasAnyBusinessTwinContent(twin), false);
     assert.equal(formatBusinessTwinForPrompt(twin), "");
     const summary = summarizeBusinessTwinEvidence(twin);
     assert.equal(summary.sectionsCompleted, 0);
@@ -171,5 +173,34 @@ describe("Business Twin schema, evidence separation, and prompt context", () => 
     assert.equal(prefilled.audienceProfile.evidenceStatus, "hypothesis");
     assert.deepEqual(prefilled.positioning.wordsToUse, ["evidence-led"]);
     assert.deepEqual(prefilled.positioning.wordsToAvoid, ["revolutionary"]);
+    assert.equal(hasAnyBusinessTwinContent(prefilled), true);
+  });
+
+  it("does not mark an empty profile prefill as verified or prefilled", () => {
+    const fromNull = prefillBusinessTwinFromProfile(null);
+    assert.equal(fromNull.businessProfile.evidenceStatus, "hypothesis");
+    assert.equal(hasAnyBusinessTwinContent(fromNull), false);
+
+    const fromBlank = prefillBusinessTwinFromProfile({
+      brand_name: "   ",
+      brand_description: "",
+      brand_website: null,
+      default_brand_tone: "",
+      default_target_audience: "",
+      brand_kit: {},
+    });
+    assert.equal(fromBlank.businessProfile.evidenceStatus, "hypothesis");
+    assert.equal(hasAnyBusinessTwinContent(fromBlank), false);
+  });
+
+  it("preserves already-saved verified status on existing records", () => {
+    const saved = sanitizeBusinessTwin({
+      businessProfile: {
+        businessName: "Existing Co",
+        evidenceStatus: "verified",
+      },
+    });
+    assert.equal(saved.businessProfile.evidenceStatus, "verified");
+    assert.equal(hasAnyBusinessTwinContent(saved), true);
   });
 });

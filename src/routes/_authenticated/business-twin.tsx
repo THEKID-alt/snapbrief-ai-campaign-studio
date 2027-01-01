@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import {
   emptyBusinessTwin,
+  hasAnyBusinessTwinContent,
   sanitizeBusinessTwin,
   summarizeBusinessTwinEvidence,
   type BusinessTwin,
@@ -209,7 +210,7 @@ function BusinessTwinPage() {
             </div>
           </section>
 
-          {!persisted && (
+          {!persisted && hasAnyBusinessTwinContent(serverTwin) && (
             <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>
