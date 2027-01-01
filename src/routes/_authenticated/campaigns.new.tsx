@@ -35,6 +35,12 @@ import {
 import { getProviderStatus } from "@/lib/director.functions";
 import { getBrandKit, getProfile } from "@/lib/profile.functions";
 import { getBusinessTwin } from "@/lib/business-twin.functions";
+import {
+  applyBusinessTwinPrefill,
+  formatTwinPrefillNotice,
+  getBusinessTwinCoreOffers,
+  type TwinPrefillField,
+} from "@/lib/business-twin-prefill";
 import { shouldIncludeBrandKit, shouldIncludeBusinessTwin } from "@/lib/brand-match";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -86,6 +92,9 @@ function NewCampaign() {
   const [attachedPaths, setAttachedPaths] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showReviewIssues, setShowReviewIssues] = useState(false);
+  const [twinPrefilledFields, setTwinPrefilledFields] = useState<TwinPrefillField[]>([]);
+  const touchedFieldsRef = useRef<Set<TwinPrefillField>>(new Set());
+  const twinAppliedRef = useRef(false);
   const allowLeaveRef = useRef(false);
 
   const reviewIssues = showReviewIssues ? getReviewValidationIssues(brief) : [];
@@ -164,8 +173,46 @@ function NewCampaign() {
     );
   }, [profileQuery.data]);
 
-  const setProduct = (key: keyof CampaignBrief["product"]) => (value: string) =>
+  // Prefill empty brandName, category, and targetAudience from the saved Business Twin
+  // once profile/Brand Kit defaults have had a chance to populate.
+  useEffect(() => {
+    if (twinAppliedRef.current) return;
+    if (profileQuery.isLoading || brandKitQuery.isLoading) return;
+    if (businessTwinQuery.data?.persisted !== true || !businessTwinQuery.data.twin) return;
+
+    const result = applyBusinessTwinPrefill({
+      brief,
+      twin: businessTwinQuery.data.twin,
+      persisted: true,
+      touchedFields: touchedFieldsRef.current,
+    });
+    twinAppliedRef.current = true;
+    if (result.prefilledFields.length > 0) {
+      setBrief(result.brief);
+      setTwinPrefilledFields(result.prefilledFields);
+    }
+  }, [
+    brief,
+    profileQuery.isLoading,
+    brandKitQuery.isLoading,
+    businessTwinQuery.data,
+  ]);
+
+  const setProduct = (key: keyof CampaignBrief["product"]) => (value: string) => {
+    if (key === "brandName" || key === "category" || key === "targetAudience") {
+      touchedFieldsRef.current.add(key);
+    }
     setBrief((prev) => ({ ...prev, product: { ...prev.product, [key]: value } }));
+  };
+
+  const coreOffers = getBusinessTwinCoreOffers({
+    campaignBrandName: brief.product.brandName,
+    twin: businessTwinQuery.data?.twin,
+    persisted: businessTwinQuery.data?.persisted === true,
+  });
+  const activeTwinNotice = excludedBusinessTwin
+    ? null
+    : formatTwinPrefillNotice(twinPrefilledFields);
   const setAudience = (key: keyof CampaignBrief["audience"]) => (value: string) =>
     setBrief((prev) => ({ ...prev, audience: { ...prev.audience, [key]: value } }));
 
@@ -362,6 +409,33 @@ function NewCampaign() {
                   <CharCount value={brief.product.brandName} max={120} />
                 </div>
               </div>
+              {coreOffers.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Saved core offers from your Business Twin (click to use):
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {coreOffers.map((offer) => {
+                      const selected = brief.product.name === offer;
+                      return (
+                        <button
+                          key={offer}
+                          type="button"
+                          onClick={() => setProduct("name")(offer)}
+                          className={cn(
+                            "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                            selected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-secondary/60 text-secondary-foreground hover:bg-secondary",
+                          )}
+                        >
+                          {offer}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="space-y-1">
                 <TextAreaField
                   label="What is it?"
@@ -736,6 +810,12 @@ function NewCampaign() {
             </>
           )}
         </div>
+
+        {activeTwinNotice && (
+          <p className="mt-3 text-xs text-muted-foreground" role="status">
+            {activeTwinNotice}
+          </p>
+        )}
 
         <div className="mt-6 flex items-center justify-between gap-3">
           <Button
